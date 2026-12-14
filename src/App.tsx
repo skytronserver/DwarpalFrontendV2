@@ -28,7 +28,6 @@ function App() {
       }
       >
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/organizations" element={<Dashboard />} />
         <Route path="/organizations/create" element={<CreateOrganizationPage />} />
         <Route path="/admins/create" element={<CreateOrgAdminPage />} />
       </Route>

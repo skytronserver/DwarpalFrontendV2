@@ -1,10 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import {
-  Building2,
-  LayoutDashboard,
-  PlusCircle,
-  UserPlus,
-} from 'lucide-react'
+import { LayoutDashboard, PlusCircle, UserPlus } from 'lucide-react'
 import { DwarpalEmblem } from './DwarpalLogo'
 
 interface SidebarProps {
@@ -58,16 +53,6 @@ export default function Sidebar({
             <NavLink to="/dashboard" onClick={onCloseMobile} className={navLinkClass}>
               <LayoutDashboard size={18} />
               <span>Dashboard</span>
-            </NavLink>
-
-            <NavLink
-              to="/organizations"
-              end
-              onClick={onCloseMobile}
-              className={navLinkClass}
-            >
-              <Building2 size={18} />
-              <span>Organizations</span>
             </NavLink>
           </div>
 

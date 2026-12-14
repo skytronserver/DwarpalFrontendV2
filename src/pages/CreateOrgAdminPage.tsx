@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { CreateOrgAdminForm } from '../components/OrganizationForms'
+import { CreateOrgAdminForm } from '../components/DynamicForm'
 import { getApiError } from '../services/api'
 import {
   getOrganizations,
@@ -34,7 +34,7 @@ export default function CreateOrgAdminPage() {
   }, [])
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-6 sm:px-8">
+    <div className="w-full p-6">
       <button
         type="button"
         onClick={() => navigate('/dashboard')}

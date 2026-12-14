@@ -118,7 +118,7 @@ export default function LoginPage() {
       }
 
       localStorage.setItem(AUTH_TOKEN_KEY, token)
-      navigate('/dashboard', { replace: true })
+      navigate('/organizations', { replace: true })
     } catch (err) {
       setError(getApiError(err, 'Invalid or expired OTP.'))
     } finally {

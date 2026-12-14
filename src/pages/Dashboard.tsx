@@ -4,12 +4,12 @@ import { useLocation } from 'react-router-dom'
 import {
   CreateOrgAdminForm,
   CreateOrganizationForm,
-} from '../components/OrganizationForms'
+} from '../components/DynamicForm'
+import { organizationFormFields } from '../formjson/organizationForm'
 import { getApiError } from '../services/api'
 import {
   getOrganizationById,
   getOrganizations,
-  organizationFields,
   type Organization,
 } from '../services/organizationService'
 
@@ -17,7 +17,6 @@ type ModalType = 'organization' | 'view' | 'admin' | null
 
 export default function Dashboard() {
   const location = useLocation()
-  const isOrganizationsRoute = location.pathname === '/organizations'
   const routeMessage =
     (location.state as { message?: string } | null)?.message ?? ''
 
@@ -99,12 +98,12 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-5 py-6 sm:px-8">
+    <div className="w-full p-6">
       {/* Page Title & Primary Actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
-            {isOrganizationsRoute ? 'Organizations' : 'Super Admin Dashboard'}
+            Super Admin Dashboard
           </h1>
           <p className="mt-0.5 text-xs text-[#6b7280]">
             Manage organizations and assign organization administrators
@@ -318,7 +317,7 @@ export default function Dashboard() {
                       </p>
                     </div>
 
-                    {organizationFields.map((field) => (
+                    {Object.values(organizationFormFields).map((field) => (
                       <div key={field.name}>
                         <p className="text-xs font-medium text-[#6b7280]">
                           {field.label}

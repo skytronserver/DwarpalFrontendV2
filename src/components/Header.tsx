@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { LogOut, Menu, Settings, User } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { AUTH_TOKEN_KEY } from '../services/api'
+import {
+  AUTH_TOKEN_KEY,
+  USER_ROLE_KEY,
+  getStoredRole,
+} from '../services/api'
 
 interface HeaderProps {
   onToggleSidebar: () => void
@@ -9,6 +13,7 @@ interface HeaderProps {
 
 export default function Header({ onToggleSidebar }: HeaderProps) {
   const navigate = useNavigate()
+  const role = getStoredRole()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -23,7 +28,9 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
   }, [])
 
   const handleLogout = () => {
+    // Clear both token and role so the next user starts fresh
     localStorage.removeItem(AUTH_TOKEN_KEY)
+    localStorage.removeItem(USER_ROLE_KEY)
     navigate('/login', { replace: true })
   }
 
@@ -56,7 +63,11 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
           <div className="absolute right-0 z-50 mt-2.5 w-52 rounded-2xl border border-[#e5e7eb] bg-white p-2 shadow-[0_14px_34px_rgba(15,23,42,0.12)]">
             <div className="border-b border-[#f1f5f9] px-3 py-2">
               <p className="text-xs font-semibold text-[#111827]">
-                Super Admin
+                {role === 'superadmin'
+                  ? 'Super Admin'
+                  : role === 'hr'
+                    ? 'HR'
+                    : 'Organization Admin'}
               </p>
               <p className="mt-0.5 text-[11px] text-[#6b7280]">
                 Dwarpal Portal

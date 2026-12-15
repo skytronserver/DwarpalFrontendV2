@@ -28,6 +28,11 @@ export interface VerifyOtpResponse {
     access?: string
     access_token?: string
     auth_token?: string
+    role?: string
+    user?: {
+        role?: string
+        is_superuser?: boolean
+    }
 }
 
 export async function verifyLoginOtp(

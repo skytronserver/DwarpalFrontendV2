@@ -1,19 +1,8 @@
-import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import CreateOrgAdminPage from './pages/CreateOrgAdminPage'
-import CreateOrganizationPage from './pages/CreateOrganizationPage'
-import Dashboard from './pages/Dashboard'
-import LoginPage from './pages/LoginPage'
-import { AUTH_TOKEN_KEY } from './services/api'
 import DashboardLayout from './layouts/DashboardLayout'
-
-function ProtectedRoute({ children }: { children: ReactNode }) {
-  const token = localStorage.getItem(AUTH_TOKEN_KEY)
-  if (!token) {
-    return <Navigate to="/login" replace />
-  }
-  return <>{children}</>
-}
+import LoginPage from './pages/LoginPage'
+import { mainRoutes } from './routes/MainRoutes'
+import PrivateRoute from './routes/PrivateRoute'
 
 function App() {
   return (
@@ -21,15 +10,24 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
 
       {/* Protected Dashboard Layout */}
-      <Route element={
-        <ProtectedRoute>
-          <DashboardLayout />
-        </ProtectedRoute>
-      }
+      <Route
+        element={
+          <PrivateRoute>
+            <DashboardLayout />
+          </PrivateRoute>
+        }
       >
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/organizations/create" element={<CreateOrganizationPage />} />
-        <Route path="/admins/create" element={<CreateOrgAdminPage />} />
+        {mainRoutes.map((route) => (
+          <Route
+            key={route.path}
+            path={route.path}
+            element={
+              <PrivateRoute allowedRoles={route.roles}>
+                {route.element}
+              </PrivateRoute>
+            }
+          />
+        ))}
       </Route>
 
       <Route path="*" element={<Navigate to="/login" replace />} />

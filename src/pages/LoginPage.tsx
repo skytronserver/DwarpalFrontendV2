@@ -2,7 +2,12 @@ import { useState, type FormEvent, type SVGProps } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import { DwarpalBrandPanel } from '../components/DwarpalLogo'
-import { AUTH_TOKEN_KEY } from '../services/api'
+import {
+  AUTH_TOKEN_KEY,
+  USER_ROLE_KEY,
+  getRoleHomePath,
+  normalizeRole,
+} from '../services/api'
 import { loginRequestOtp, verifyLoginOtp } from '../services/authService'
 
 function PhoneIcon(props: SVGProps<SVGSVGElement>) {
@@ -117,8 +122,18 @@ export default function LoginPage() {
         return
       }
 
+      // Read user role from OTP response and save token + role for routing
+      const rawRole =
+        data.role ??
+        data.user?.role ??
+        (data.user?.is_superuser ? 'superadmin' : 'admin')
+
+      const role = normalizeRole(rawRole)
       localStorage.setItem(AUTH_TOKEN_KEY, token)
-      navigate('/organizations', { replace: true })
+      localStorage.setItem(USER_ROLE_KEY, role)
+
+      // Send each user to their default landing page based on role
+      navigate(getRoleHomePath(role), { replace: true })
     } catch (err) {
       setError(getApiError(err, 'Invalid or expired OTP.'))
     } finally {

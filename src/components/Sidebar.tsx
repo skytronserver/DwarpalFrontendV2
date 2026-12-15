@@ -1,5 +1,12 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, PlusCircle, UserPlus } from 'lucide-react'
+import {
+  LayoutDashboard,
+  PlusCircle,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react'
+import { getStoredRole, type UserRole } from '../services/api'
 import { DwarpalEmblem } from './DwarpalLogo'
 
 interface SidebarProps {
@@ -7,6 +14,55 @@ interface SidebarProps {
   mobileOpen: boolean
   onCloseMobile: () => void
 }
+
+interface MenuItem {
+  label: string
+  path: string
+  icon: typeof LayoutDashboard
+  section: 'Menu' | 'Create New'
+  roles: UserRole[]
+}
+
+const menuItems: MenuItem[] = [
+  // Super Admin links
+  {
+    label: 'Dashboard',
+    path: '/dashboard',
+    icon: LayoutDashboard,
+    section: 'Menu',
+    roles: ['superadmin'],
+  },
+  {
+    label: 'Create Organization',
+    path: '/organizations/create',
+    icon: PlusCircle,
+    section: 'Create New',
+    roles: ['superadmin'],
+  },
+  {
+    label: 'Create Org Admin',
+    path: '/admins/create',
+    icon: UserPlus,
+    section: 'Create New',
+    roles: ['superadmin'],
+  },
+
+  // Organization Admin links
+  {
+    label: 'Create HR',
+    path: '/hr/create',
+    icon: Users,
+    section: 'Create New',
+    roles: ['admin'],
+  },
+  {
+    label: 'Create Tech Admin',
+    path: '/tech-admin/create',
+    icon: ShieldCheck,
+    section: 'Create New',
+    roles: ['admin'],
+  },
+]
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
@@ -20,6 +76,13 @@ export default function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  const role = getStoredRole()
+  const visibleItems = menuItems.filter((item) => item.roles.includes(role))
+  const menuSection = visibleItems.filter((item) => item.section === 'Menu')
+  const actionSection = visibleItems.filter(
+    (item) => item.section === 'Create New'
+  )
+
   return (
     <>
       {mobileOpen && (
@@ -45,40 +108,45 @@ export default function Sidebar({
         </div>
 
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-          <div className="space-y-1">
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">
-              Menu
-            </p>
+          {menuSection.length > 0 && (
+            <div className="space-y-1">
+              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">
+                Menu
+              </p>
 
-            <NavLink to="/dashboard" onClick={onCloseMobile} className={navLinkClass}>
-              <LayoutDashboard size={18} />
-              <span>Dashboard</span>
-            </NavLink>
-          </div>
+              {menuSection.map(({ label, path, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  onClick={onCloseMobile}
+                  className={navLinkClass}
+                >
+                  <Icon size={18} />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
+          )}
 
-          <div className="space-y-1">
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">
-              Quick Actions
-            </p>
+          {actionSection.length > 0 && (
+            <div className="space-y-1">
+              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">
+                Create New
+              </p>
 
-            <NavLink
-              to="/organizations/create"
-              onClick={onCloseMobile}
-              className={navLinkClass}
-            >
-              <PlusCircle size={18} />
-              <span>Create Organization</span>
-            </NavLink>
-
-            <NavLink
-              to="/admins/create"
-              onClick={onCloseMobile}
-              className={navLinkClass}
-            >
-              <UserPlus size={18} />
-              <span>Create Org Admin</span>
-            </NavLink>
-          </div>
+              {actionSection.map(({ label, path, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  onClick={onCloseMobile}
+                  className={navLinkClass}
+                >
+                  <Icon size={18} />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
+          )}
         </nav>
       </aside>
     </>

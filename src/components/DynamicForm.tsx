@@ -10,6 +10,11 @@ import {
   organizationInitials,
   organizationValidationSchema,
 } from '../formjson/organizationForm'
+import {
+  staffFormFields,
+  staffInitials,
+  staffValidationSchema,
+} from '../formjson/staffForm'
 import { getApiError } from '../services/api'
 import {
   createOrgAdmin,
@@ -59,11 +64,10 @@ function FieldGrid({ fields, values, errors, onChange }: FieldGridProps) {
                 placeholder={field.placeholder || undefined}
                 value={String(values[field.name] ?? '')}
                 onChange={(e) => onChange(field.name, e.target.value)}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#111827] placeholder:text-[#9ca3af] outline-none focus:ring-2 ${
-                  fieldError
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
-                    : 'border-[#d1d5db] focus:border-[#058c59] focus:ring-[#058c59]/15'
-                }`}
+                className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#111827] placeholder:text-[#9ca3af] outline-none focus:ring-2 ${fieldError
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                  : 'border-[#d1d5db] focus:border-[#058c59] focus:ring-[#058c59]/15'
+                  }`}
               />
             )}
 
@@ -77,6 +81,18 @@ function FieldGrid({ fields, values, errors, onChange }: FieldGridProps) {
       })}
     </div>
   )
+}
+
+function toFormData(values: Record<string, string | File | null>): FormData {
+  const formData = new FormData()
+  for (const [key, val] of Object.entries(values)) {
+    if (val instanceof File) {
+      formData.append(key, val)
+    } else if (val !== null && val !== '') {
+      formData.append(key, String(val).trim())
+    }
+  }
+  return formData
 }
 
 interface CreateOrganizationFormProps {
@@ -119,16 +135,7 @@ export function CreateOrganizationForm({
 
     setIsSubmitting(true)
     try {
-      const formData = new FormData()
-      for (const [key, val] of Object.entries(values)) {
-        if (val instanceof File) {
-          formData.append(key, val)
-        } else if (val !== null && val !== '') {
-          formData.append(key, String(val).trim())
-        }
-      }
-
-      await createOrganization(formData)
+      await createOrganization(toFormData(values))
       await onSuccess()
     } catch (err) {
       setSubmitError(getApiError(err, 'Failed to create organization.'))
@@ -323,6 +330,97 @@ export function CreateOrgAdminForm({
           className="rounded-lg bg-[#058c59] px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_-2px_rgba(5,140,89,0.4)] hover:bg-[#04784c] disabled:opacity-70 cursor-pointer"
         >
           {isSubmitting ? 'Saving...' : 'Create Admin'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+interface CreateStaffFormProps {
+  submitLabel: string
+  onSubmitRequest: (payload: FormData) => Promise<unknown>
+  onSuccess: () => void | Promise<void>
+  onCancel?: () => void
+  cancelLabel?: string
+}
+
+export function CreateStaffForm({
+  submitLabel,
+  onSubmitRequest,
+  onSuccess,
+  onCancel,
+  cancelLabel = 'Cancel',
+}: CreateStaffFormProps) {
+  const [values, setValues] = useState<Record<string, string | File | null>>({
+    ...staffInitials,
+  })
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [submitError, setSubmitError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleFieldChange = (name: string, value: string | File | null) => {
+    setValues((prev) => ({ ...prev, [name]: value }))
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: '' }))
+    }
+  }
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setSubmitError('')
+
+    const errors = await validateWithSchema(staffValidationSchema, values)
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await onSubmitRequest(toFormData(values))
+      await onSuccess()
+    } catch (err) {
+      setSubmitError(
+        getApiError(err, `Failed to ${submitLabel.toLowerCase()}.`)
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <FieldGrid
+        fields={Object.values(staffFormFields)}
+        values={values}
+        errors={fieldErrors}
+        onChange={handleFieldChange}
+      />
+
+      {submitError && (
+        <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+          {submitError}
+        </p>
+      )}
+
+      <div className="mt-6 flex justify-end gap-3">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            className="rounded-lg border border-[#d1d5db] px-4 py-2 text-xs font-semibold text-[#374151] hover:bg-slate-50 cursor-pointer"
+          >
+            {cancelLabel}
+          </button>
+        )}
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="rounded-lg bg-[#058c59] px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_-2px_rgba(5,140,89,0.4)] hover:bg-[#04784c] disabled:opacity-70 cursor-pointer"
+        >
+          {isSubmitting ? 'Saving...' : submitLabel}
         </button>
       </div>
     </form>

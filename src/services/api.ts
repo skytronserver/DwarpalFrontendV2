@@ -11,6 +11,25 @@ export const api = axios.create({
 
 //Authentication (Token handling)
 export const AUTH_TOKEN_KEY = 'auth_token'
+export const USER_ROLE_KEY = 'user_role'
+export type UserRole = 'superadmin' | 'admin' | 'hr'
+
+export function normalizeRole(rawRole?: string | null): UserRole {
+    const value = (rawRole ?? '').toLowerCase().replace(/[\s_-]/g, '')
+    if (value === 'superadmin') return 'superadmin'
+    if (value === 'hr') return 'hr'
+    return 'admin'
+}
+
+export function getRoleHomePath(role: UserRole): string {
+    if (role === 'superadmin') return '/dashboard'
+    if (role === 'hr') return '/departments'
+    return '/hr/create'
+}
+
+export function getStoredRole(): UserRole {
+    return normalizeRole(localStorage.getItem(USER_ROLE_KEY))
+}
 
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem(AUTH_TOKEN_KEY)

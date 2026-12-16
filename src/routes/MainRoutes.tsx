@@ -4,6 +4,8 @@ import CreateOrgAdminPage from '../pages/CreateOrgAdminPage'
 import CreateOrganizationPage from '../pages/CreateOrganizationPage'
 import CreateTechAdminPage from '../pages/CreateTechAdminPage'
 import Dashboard from '../pages/Dashboard'
+import DepartmentsPage from '../pages/DepartmentsPage'
+import DepartmentApprovalPage from '../pages/DepartmentApprovalPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -34,4 +36,19 @@ export const mainRoutes: AppRoute[] = [
     element: <CreateTechAdminPage />,
     roles: ['admin'],
   },
+
+  // HR & Admin routes
+  {
+    path: '/departments',
+    element: <DepartmentsPage />,
+    roles: ['hr', 'admin'],
+  },
+
+  {
+    path: '/departments/approval',
+    element: <DepartmentApprovalPage />,
+    roles: ['admin'],
+  },
+
 ]
+

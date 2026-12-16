@@ -1,5 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import {
+  Building2,
+  CheckCircle2,
   LayoutDashboard,
   PlusCircle,
   ShieldCheck,
@@ -62,13 +64,29 @@ const menuItems: MenuItem[] = [
     section: 'Create New',
     roles: ['admin'],
   },
+
+  // HR & Admin Department link
+  {
+    label: 'Departments',
+    path: '/departments',
+    icon: Building2,
+    section: 'Menu',
+    roles: ['hr', 'admin'],
+  },
+
+  {
+    label: 'Setup Approval',
+    path: '/departments/approval',
+    icon: CheckCircle2,
+    section: 'Menu',
+    roles: ['admin'],
+  },
 ]
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
-    isActive
-      ? 'bg-[#e9f7f0] font-semibold text-[#058c59]'
-      : 'text-[#4b5563] hover:bg-slate-50 hover:text-[#111827]'
+  `flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${isActive
+    ? 'bg-[#e9f7f0] font-semibold text-[#058c59]'
+    : 'text-[#4b5563] hover:bg-slate-50 hover:text-[#111827]'
   }`
 
 export default function Sidebar({
@@ -94,9 +112,8 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 flex-col border-r border-[#e5e7eb] bg-white transition-all duration-200 lg:static ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        } ${desktopOpen ? 'lg:translate-x-0' : 'lg:hidden'}`}
+        className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 flex-col border-r border-[#e5e7eb] bg-white transition-all duration-200 lg:static ${mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          } ${desktopOpen ? 'lg:translate-x-0' : 'lg:hidden'}`}
       >
         <div className="flex h-16 shrink-0 items-center gap-3 bg-[#055e3c] px-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/12">

@@ -81,6 +81,7 @@ const menuItems: MenuItem[] = [
     section: 'Menu',
     roles: ['admin'],
   },
+
 ]
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>

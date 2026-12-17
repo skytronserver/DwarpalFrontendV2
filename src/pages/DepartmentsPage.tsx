@@ -1,30 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Briefcase, Building2, Layers, Plus, Send, Trash2 } from 'lucide-react'
-import { getStoredRole } from '../services/api'
+import { getApiError, getStoredRole } from '../services/api'
+import {
+  getDepartmentsStructure,
+  submitDepartmentSetup,
+  type DepartmentItem,
+  type DesignationItem,
+  type SectionItem,
+} from '../services/departmentService'
 
 type TabKey = 'approved' | 'setup'
-
-interface DraftDepartment {
-  id?: number
-  key: string
-  name: string
-  description: string
-}
-
-interface DraftSection {
-  id?: number
-  key: string
-  name: string
-  description: string
-  department_key: string
-}
-
-interface DraftDesignation {
-  id?: number
-  key: string
-  name: string
-  description: string
-}
 
 function updateItemAt<T>(
   list: T[],
@@ -41,18 +26,131 @@ export default function DepartmentsPage() {
 
   const [activeTab, setActiveTab] = useState<TabKey>('approved')
 
-  const [approvedDepartments] = useState<DraftDepartment[]>([])
-  const [approvedSections] = useState<
-    (DraftSection & { department?: { id: number; name: string } })[]
+  const [approvedDepartments, setApprovedDepartments] = useState<
+    DepartmentItem[]
   >([])
-  const [approvedDesignations] = useState<DraftDesignation[]>([])
+  const [approvedSections, setApprovedSections] = useState<SectionItem[]>([])
+  const [approvedDesignations, setApprovedDesignations] = useState<
+    DesignationItem[]
+  >([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
 
   // Draft rows for the Setup / Update form UI
-  const [departments, setDepartments] = useState<DraftDepartment[]>([
+  const [departments, setDepartments] = useState<DepartmentItem[]>([
     { key: '', name: '', description: '' },
   ])
-  const [sections, setSections] = useState<DraftSection[]>([])
-  const [designations, setDesignations] = useState<DraftDesignation[]>([])
+  const [sections, setSections] = useState<SectionItem[]>([])
+  const [designations, setDesignations] = useState<DesignationItem[]>([])
+
+  useEffect(() => {
+    let ignore = false
+
+    getDepartmentsStructure()
+      .then((res) => {
+        if (ignore) return
+        setApprovedDepartments(res.departments ?? [])
+        setApprovedSections(res.sections ?? [])
+        setApprovedDesignations(res.designations ?? [])
+      })
+      .catch((err) => {
+        if (!ignore) {
+          setError(getApiError(err, 'Failed to load approved structure.'))
+        }
+      })
+      .finally(() => {
+        if (!ignore) setIsLoading(false)
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  const handleSubmitSetup = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setError('')
+    setSuccessMessage('')
+
+    const cleanDepartments = departments
+      .filter((d) => d.key.trim() || d.name.trim() || d.description.trim())
+      .map((d) => ({
+        ...(d.id ? { id: d.id } : {}),
+        key: d.key.trim(),
+        name: d.name.trim(),
+        description: d.description.trim(),
+      }))
+
+    const cleanSections = sections
+      .filter(
+        (s) =>
+          s.key.trim() ||
+          s.name.trim() ||
+          s.description.trim() ||
+          (s.department_key ?? '').trim()
+      )
+      .map((s) => ({
+        ...(s.id ? { id: s.id } : {}),
+        key: s.key.trim(),
+        name: s.name.trim(),
+        description: s.description.trim(),
+        department_key: (s.department_key ?? '').trim(),
+      }))
+
+    const cleanDesignations = designations
+      .filter((d) => d.key.trim() || d.name.trim() || d.description.trim())
+      .map((d) => ({
+        ...(d.id ? { id: d.id } : {}),
+        key: d.key.trim(),
+        name: d.name.trim(),
+        description: d.description.trim(),
+      }))
+
+    if (
+      cleanDepartments.length === 0 &&
+      cleanSections.length === 0 &&
+      cleanDesignations.length === 0
+    ) {
+      setError('Add at least one department, section, or designation to submit.')
+      return
+    }
+
+    if (
+      cleanDepartments.some((d) => !d.key || !d.name) ||
+      cleanSections.some((s) => !s.key || !s.name || !s.department_key) ||
+      cleanDesignations.some((d) => !d.key || !d.name)
+    ) {
+      setError(
+        'Please fill Key and Name for every item (and Department Key for sections).'
+      )
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const res = await submitDepartmentSetup({
+        departments: cleanDepartments,
+        sections: cleanSections,
+        designations: cleanDesignations,
+      })
+      const subId = res.submission_id ?? res.id
+      setSuccessMessage(
+        subId
+          ? `Setup submitted for Admin approval. Submission ID: #${subId}`
+          : 'Setup submitted for Admin approval.'
+      )
+      setDepartments([{ key: '', name: '', description: '' }])
+      setSections([])
+      setDesignations([])
+      setActiveTab('approved')
+    } catch (err) {
+      setError(getApiError(err, 'Failed to submit department setup.'))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
 
   return (
     <div className="w-full p-6">
@@ -132,6 +230,18 @@ export default function DepartmentsPage() {
         </div>
       </div>
 
+      {successMessage && (
+        <div className="mt-4 rounded-xl border border-emerald-200 bg-[#e9f7f0] px-4 py-2.5 text-xs font-medium text-[#04784c]">
+          {successMessage}
+        </div>
+      )}
+
+      {error && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-600">
+          {error}
+        </div>
+      )}
+
       {/* Tab 1: Approved Structure UI */}
       {activeTab === 'approved' && (
         <div className="mt-5 space-y-5">
@@ -167,8 +277,23 @@ export default function DepartmentsPage() {
                   departmentName:
                     sec.department?.name ?? sec.department_key ?? '-',
                   onEdit: () => {
+                    const matchedDeptKey =
+                      sec.department_key ??
+                      sec.department?.key ??
+                      approvedDepartments.find(
+                        (d) => d.id === sec.department?.id
+                      )?.key ??
+                      ''
                     setDepartments([])
-                    setSections([sec])
+                    setSections([
+                      {
+                        id: sec.id,
+                        key: sec.key,
+                        name: sec.name,
+                        description: sec.description,
+                        department_key: matchedDeptKey,
+                      },
+                    ])
                     setDesignations([])
                     setActiveTab('setup')
                   },
@@ -221,7 +346,18 @@ export default function DepartmentsPage() {
                   </thead>
 
                   <tbody className="divide-y divide-[#f1f5f9]">
-                    {table.rows.length === 0 ? (
+                    {isLoading ? (
+                      <tr>
+                        <td
+                          colSpan={
+                            (table.showDepartment ? 6 : 5) + (isHr ? 1 : 0)
+                          }
+                          className="px-5 py-8 text-center text-xs text-[#6b7280]"
+                        >
+                          Loading...
+                        </td>
+                      </tr>
+                    ) : table.rows.length === 0 ? (
                       <tr>
                         <td
                           colSpan={
@@ -284,7 +420,7 @@ export default function DepartmentsPage() {
 
       {/* Tab 2: HR Submit / Update Setup UI */}
       {isHr && activeTab === 'setup' && (
-        <form onSubmit={(e) => e.preventDefault()} className="mt-5 space-y-5">
+        <form onSubmit={handleSubmitSetup} className="mt-5 space-y-5">
           {/* Departments Form Section */}
           <div className="rounded-xl border border-[#e5e7eb] bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
@@ -395,7 +531,7 @@ export default function DepartmentsPage() {
                     />
                     <input
                       placeholder="Department Key (e.g. dept_eng)"
-                      value={sec.department_key}
+                      value={sec.department_key ?? ''}
                       onChange={(e) =>
                         setSections((prev) =>
                           updateItemAt(
@@ -532,10 +668,11 @@ export default function DepartmentsPage() {
           <div className="flex justify-end">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#058c59] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_4px_12px_-2px_rgba(5,140,89,0.4)] hover:bg-[#04784c] cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#058c59] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_4px_12px_-2px_rgba(5,140,89,0.4)] hover:bg-[#04784c] disabled:opacity-70 cursor-pointer"
             >
               <Send size={14} />
-              Submit Setup for Approval
+              {isSubmitting ? 'Submitting...' : 'Submit Setup for Approval'}
             </button>
           </div>
         </form>

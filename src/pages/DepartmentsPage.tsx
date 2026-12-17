@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Briefcase, Building2, Layers, Plus, Send, Trash2 } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import { getApiError, getStoredRole } from '../services/api'
 import {
   getDepartmentsStructure,
@@ -21,6 +22,9 @@ function updateItemAt<T>(
 }
 
 export default function DepartmentsPage() {
+  const location = useLocation()
+  const routeMessage =
+    (location.state as { message?: string } | null)?.message ?? ''
   const role = getStoredRole()
   const isHr = role === 'hr'
 
@@ -36,7 +40,7 @@ export default function DepartmentsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
+  const [successMessage, setSuccessMessage] = useState(routeMessage)
 
   // Draft rows for the Setup / Update form UI
   const [departments, setDepartments] = useState<DepartmentItem[]>([

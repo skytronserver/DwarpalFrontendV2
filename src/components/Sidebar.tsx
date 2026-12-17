@@ -136,6 +136,7 @@ export default function Sidebar({
                 <NavLink
                   key={path}
                   to={path}
+                  end
                   onClick={onCloseMobile}
                   className={navLinkClass}
                 >

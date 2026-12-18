@@ -62,7 +62,11 @@ export interface PendingTaskItem {
     title?: string
     status?: string
     submitted_by?: string | { name?: string; first_name?: string; last_name?: string; phone_number?: string }
+    submitted_at?: string
     created_at?: string
+    version_number?: number
+    base_version?: number
+    proposed_configuration?: DepartmentSetupPayload
     departments?: DepartmentItem[]
     sections?: SectionItem[]
     designations?: DesignationItem[]
@@ -75,12 +79,21 @@ function extractTaskList(raw: unknown): PendingTaskItem[] {
     if (!raw || typeof raw !== 'object') return []
 
     const obj = raw as Record<string, unknown>
+
+    const pendingTasks = obj.pending_tasks
+    if (pendingTasks && typeof pendingTasks === 'object' && !Array.isArray(pendingTasks)) {
+        const nested = (pendingTasks as Record<string, unknown>).department_setups
+        if (Array.isArray(nested)) {
+            return nested as PendingTaskItem[]
+        }
+    }
+
     const candidateKeys = [
+        'department_setups',
         'results',
         'tasks',
         'pending_tasks',
         'submissions',
-        'department_setups',
         'data',
     ]
     for (const key of candidateKeys) {

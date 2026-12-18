@@ -6,6 +6,9 @@ import CreateTechAdminPage from '../pages/CreateTechAdminPage'
 import Dashboard from '../pages/Dashboard'
 import DepartmentsPage from '../pages/DepartmentsPage'
 import DepartmentApprovalPage from '../pages/DepartmentApprovalPage'
+import CreateEmployeePage from '../pages/CreateEmployeePage'
+import EmployeeApprovalPage from '../pages/EmployeeApprovalPage'
+import EmployeesPage from '../pages/EmployeesPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -47,6 +50,23 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/departments/approval',
     element: <DepartmentApprovalPage />,
+    roles: ['admin'],
+  },
+
+  // Employee Management routes
+  {
+    path: '/employees',
+    element: <EmployeesPage />,
+    roles: ['hr', 'admin'],
+  },
+  {
+    path: '/employees/create',
+    element: <CreateEmployeePage />,
+    roles: ['hr'],
+  },
+  {
+    path: '/employees/approval',
+    element: <EmployeeApprovalPage />,
     roles: ['admin'],
   },
 

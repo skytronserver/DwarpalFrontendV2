@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   PlusCircle,
   ShieldCheck,
+  UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react'
@@ -78,6 +79,29 @@ const menuItems: MenuItem[] = [
     label: 'Setup Approval',
     path: '/departments/approval',
     icon: CheckCircle2,
+    section: 'Menu',
+    roles: ['admin'],
+  },
+
+  // Employee links
+  {
+    label: 'Employees',
+    path: '/employees',
+    icon: Users,
+    section: 'Menu',
+    roles: ['hr', 'admin'],
+  },
+  {
+    label: 'Create Employee',
+    path: '/employees/create',
+    icon: UserPlus,
+    section: 'Create New',
+    roles: ['hr'],
+  },
+  {
+    label: 'Employee Approval',
+    path: '/employees/approval',
+    icon: UserCheck,
     section: 'Menu',
     roles: ['admin'],
   },

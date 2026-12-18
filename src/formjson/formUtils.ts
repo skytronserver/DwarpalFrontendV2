@@ -22,7 +22,7 @@ export function buildValidationSchema(
 }
 
 export async function validateWithSchema(
-  schema: Yup.ObjectSchema<Record<string, unknown>>,
+  schema: Yup.AnyObjectSchema,
   values: Record<string, unknown>
 ): Promise<Record<string, string>> {
   try {

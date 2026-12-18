@@ -28,19 +28,11 @@ function getTaskItems(task: PendingTaskItem): {
   sections: SectionItem[]
   designations: DesignationItem[]
 } {
+  const source = task.proposed_configuration ?? task.payload ?? task.data
   return {
-    departments:
-      task.departments ??
-      task.payload?.departments ??
-      task.data?.departments ??
-      [],
-    sections:
-      task.sections ?? task.payload?.sections ?? task.data?.sections ?? [],
-    designations:
-      task.designations ??
-      task.payload?.designations ??
-      task.data?.designations ??
-      [],
+    departments: task.departments ?? source?.departments ?? [],
+    sections: task.sections ?? source?.sections ?? [],
+    designations: task.designations ?? source?.designations ?? [],
   }
 }
 
@@ -52,8 +44,6 @@ export default function DepartmentApprovalPage() {
   const [rejectionReasons, setRejectionReasons] = useState<
     Record<string, string>
   >({})
-  const [manualId, setManualId] = useState('')
-  const [manualReason, setManualReason] = useState('')
   const [activeSubmittingId, setActiveSubmittingId] = useState<string | null>(
     null
   )
@@ -125,8 +115,6 @@ export default function DepartmentApprovalPage() {
 
       setSuccessMessage(`Submission #${id} rejected.`)
       setRejectingId(null)
-      setManualId('')
-      setManualReason('')
       await loadPendingTasks()
     } catch (err) {
       setError(getApiError(err, `Failed to ${action} submission #${id}.`))
@@ -185,6 +173,7 @@ export default function DepartmentApprovalPage() {
             const rawId = getTaskId(task)
             const idStr = rawId !== null ? String(rawId) : ''
             const submitter = getSubmitterLabel(task)
+            const submittedAt = task.submitted_at ?? task.created_at
             const { departments, sections, designations } = getTaskItems(task)
             const isRejectOpen = rejectingId === idStr
             const isBusy = activeSubmittingId === idStr
@@ -200,6 +189,11 @@ export default function DepartmentApprovalPage() {
                       <span className="rounded-md bg-[#e9f7f0] px-2 py-0.5 text-xs font-bold text-[#058c59]">
                         Submission #{idStr || '?'}
                       </span>
+                      {task.version_number !== undefined && (
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-[#4b5563]">
+                          v{task.version_number}
+                        </span>
+                      )}
                       <span className="rounded-full bg-[#fef7e6] px-2.5 py-0.5 text-[11px] font-semibold text-[#d97706]">
                         {task.status || 'Pending'}
                       </span>
@@ -209,12 +203,12 @@ export default function DepartmentApprovalPage() {
                         task.task_type ||
                         'Department, Section & Designation Setup'}
                     </h2>
-                    {(submitter || task.created_at) && (
+                    {(submitter || submittedAt) && (
                       <p className="mt-0.5 text-[11px] text-[#6b7280]">
                         {submitter ? `Submitted by ${submitter}` : ''}
-                        {submitter && task.created_at ? ' • ' : ''}
-                        {task.created_at
-                          ? new Date(task.created_at).toLocaleString()
+                        {submitter && submittedAt ? ' • ' : ''}
+                        {submittedAt
+                          ? new Date(submittedAt).toLocaleString()
                           : ''}
                       </p>
                     )}
@@ -364,71 +358,6 @@ export default function DepartmentApprovalPage() {
           })
         )}
       </div>
-
-      {/* Manual Submission ID Fallback */}
-      <details className="mt-6 rounded-xl border border-[#e5e7eb] bg-white p-5">
-        <summary className="cursor-pointer text-xs font-semibold text-[#374151]">
-          Approve / Reject by Submission ID manually
-        </summary>
-
-        <div className="mt-4 space-y-4">
-          <div>
-            <label
-              htmlFor="manual-submission-id"
-              className="mb-1.5 block text-xs font-medium text-[#374151]"
-            >
-              Submission ID
-            </label>
-            <input
-              id="manual-submission-id"
-              type="text"
-              placeholder="Enter submission ID (e.g. 1)"
-              value={manualId}
-              onChange={(e) => setManualId(e.target.value)}
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="manual-rejection-reason"
-              className="mb-1.5 block text-xs font-medium text-[#374151]"
-            >
-              Rejection Reason (required only when rejecting)
-            </label>
-            <textarea
-              id="manual-rejection-reason"
-              rows={2}
-              placeholder="Please correct the department configuration and resubmit."
-              value={manualReason}
-              onChange={(e) => setManualReason(e.target.value)}
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              disabled={activeSubmittingId === manualId.trim() && Boolean(manualId.trim())}
-              onClick={() => submitDecision(manualId, 'reject', manualReason)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer"
-            >
-              <XCircle size={14} />
-              Reject Setup
-            </button>
-
-            <button
-              type="button"
-              disabled={activeSubmittingId === manualId.trim() && Boolean(manualId.trim())}
-              onClick={() => submitDecision(manualId, 'approve', '')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#058c59] px-4 py-2 text-xs font-semibold text-white hover:bg-[#04784c] cursor-pointer"
-            >
-              <CheckCircle2 size={14} />
-              Approve Setup
-            </button>
-          </div>
-        </div>
-      </details>
     </div>
   )
 }

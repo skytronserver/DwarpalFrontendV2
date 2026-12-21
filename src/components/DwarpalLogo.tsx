@@ -39,12 +39,18 @@ export function DwarpalEmblem(props: SVGProps<SVGSVGElement>) {
 export function DwarpalBrandPanel() {
   return (
     <div className="dwarpal-grid-bg relative flex flex-col items-center justify-center px-8 py-12 md:py-16 text-center select-none overflow-hidden">
+      <img
+        src="/tech-bg..gif"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover opacity-55 mix-blend-screen pointer-events-none"
+      />
       <div
         className="dwarpal-grid-overlay absolute inset-0 pointer-events-none"
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex flex-col items-center">
+      <div className="relative z-10 flex flex-col items-center rounded-3xl px-8 py-6 bg-[#023622]/40 backdrop-blur-[2px]">
         <div className="w-[70px] h-[70px] rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs shadow-[0_12px_28px_rgba(0,0,0,0.22)] flex items-center justify-center">
           <DwarpalEmblem className="w-10 h-10" />
         </div>

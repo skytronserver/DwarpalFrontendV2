@@ -9,6 +9,10 @@ import DepartmentApprovalPage from '../pages/DepartmentApprovalPage'
 import CreateEmployeePage from '../pages/CreateEmployeePage'
 import EmployeeApprovalPage from '../pages/EmployeeApprovalPage'
 import EmployeesPage from '../pages/EmployeesPage'
+import AssignShiftPage from '../pages/AssignShiftPage'
+import ShiftApprovalPage from '../pages/ShiftApprovalPage'
+import ShiftAssignmentApprovalPage from '../pages/ShiftAssignmentApprovalPage'
+import ShiftPage from '../pages/ShiftPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -67,6 +71,28 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/employees/approval',
     element: <EmployeeApprovalPage />,
+    roles: ['admin'],
+  },
+
+  // Shift Management routes
+  {
+    path: '/shifts',
+    element: <ShiftPage />,
+    roles: ['hr', 'admin'],
+  },
+  {
+    path: '/shifts/assign',
+    element: <AssignShiftPage />,
+    roles: ['hr'],
+  },
+  {
+    path: '/shifts/approval',
+    element: <ShiftApprovalPage />,
+    roles: ['admin'],
+  },
+  {
+    path: '/shifts/assignments/approval',
+    element: <ShiftAssignmentApprovalPage />,
     roles: ['admin'],
   },
 

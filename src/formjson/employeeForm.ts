@@ -36,6 +36,7 @@ export const employeeInitials = {
     employee_code: '',
     joining_date: '',
     employment_type: 'permanent',
+    duration: '',
     department: '',
     section: '',
     designation: '',
@@ -54,7 +55,7 @@ const baseEmployeeRules = {
         .required('Email is required'),
     phone_number: Yup.string()
         .trim()
-        .matches(/^\d{10}$/, 'Enter a valid 10-digit phone number')
+        .matches(/^\+?\d{10,15}$/, 'Enter a valid phone number (e.g. 9876543210 or +916000000005)')
         .required('Phone Number is required'),
     date_of_birth: Yup.string().required('Date of Birth is required'),
     gender: Yup.string()
@@ -68,6 +69,7 @@ const baseEmployeeRules = {
     employment_type: Yup.string()
         .oneOf(['permanent', 'temporary', 'contract', 'intern'])
         .required('Employment Type is required'),
+    duration: Yup.string().trim().nullable(),
     department: Yup.string().required('Department is required'),
     section: Yup.string().nullable(),
     designation: Yup.string().required('Designation is required'),
@@ -81,7 +83,7 @@ const baseEmployeeRules = {
     id_verification_file: Yup.mixed().nullable(),
 }
 
-// Create requires password + confirm_password
+// Create requires password, confirm_password, duration, and verification files
 export const employeeCreateSchema = Yup.object().shape({
     ...baseEmployeeRules,
     password: Yup.string()
@@ -90,6 +92,9 @@ export const employeeCreateSchema = Yup.object().shape({
     confirm_password: Yup.string()
         .oneOf([Yup.ref('password')], 'Passwords do not match')
         .required('Confirm Password is required'),
+    duration: Yup.string().trim().required('Duration is required'),
+    profile_image: Yup.mixed().required('Profile Image is required'),
+    id_verification_file: Yup.mixed().required('ID Document is required'),
 })
 
 // Update does not require password fields

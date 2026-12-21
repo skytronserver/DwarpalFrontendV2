@@ -1,7 +1,9 @@
 import { NavLink } from 'react-router-dom'
 import {
   Building2,
+  CalendarCheck,
   CheckCircle2,
+  Clock,
   LayoutDashboard,
   PlusCircle,
   ShieldCheck,
@@ -101,6 +103,35 @@ const menuItems: MenuItem[] = [
   {
     label: 'Employee Approval',
     path: '/employees/approval',
+    icon: UserCheck,
+    section: 'Menu',
+    roles: ['admin'],
+  },
+  // Shift links
+  {
+    label: 'Shifts',
+    path: '/shifts',
+    icon: Clock,
+    section: 'Menu',
+    roles: ['hr', 'admin'],
+  },
+  {
+    label: 'Assign Shift',
+    path: '/shifts/assign',
+    icon: CalendarCheck,
+    section: 'Create New',
+    roles: ['hr'],
+  },
+  {
+    label: 'Shift Approval',
+    path: '/shifts/approval',
+    icon: CheckCircle2,
+    section: 'Menu',
+    roles: ['admin'],
+  },
+  {
+    label: 'Assignment Approval',
+    path: '/shifts/assignments/approval',
     icon: UserCheck,
     section: 'Menu',
     roles: ['admin'],

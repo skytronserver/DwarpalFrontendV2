@@ -39,6 +39,7 @@ export interface EmployeeRecord {
     code?: string
     joining_date?: string
     employment_type?: string
+    duration?: string
     department: number | string | { id: number; name: string }
     section?: number | string | { id: number; name: string } | null
     designation: number | string | { id: number; name: string }

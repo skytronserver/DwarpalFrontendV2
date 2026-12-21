@@ -65,6 +65,7 @@ export function EmployeeForm({
             employee_code: employee.employee_code ?? employee.code ?? '',
             joining_date: employee.joining_date ?? '',
             employment_type: employee.employment_type ?? 'permanent',
+            duration: employee.duration ?? '',
             department: getRefId(employee.department, departments),
             section: getRefId(employee.section, sections),
             designation: getRefId(employee.designation, designations),
@@ -131,6 +132,9 @@ export function EmployeeForm({
                 employee_code: String(values.employee_code).trim(),
                 joining_date: values.joining_date,
                 employment_type: values.employment_type,
+                ...(String(values.duration ?? '').trim()
+                    ? { duration: String(values.duration).trim() }
+                    : {}),
                 department: Number(values.department),
                 ...(values.section ? { section: Number(values.section) } : {}),
                 designation: Number(values.designation),
@@ -187,7 +191,7 @@ export function EmployeeForm({
                     { name: 'first_name', label: 'First Name', type: 'text', placeholder: 'Rahul' },
                     { name: 'last_name', label: 'Last Name', type: 'text', placeholder: 'Sharma' },
                     { name: 'email', label: 'Email', type: 'email', placeholder: 'rahul@example.com' },
-                    { name: 'phone_number', label: 'Phone Number', type: 'tel', placeholder: '9876543210' },
+                    { name: 'phone_number', label: 'Phone Number', type: 'tel', placeholder: '+916000000005' },
                     ...(!isEdit
                         ? [
                             { name: 'password', label: 'Password', type: 'password', placeholder: 'Enter password' },
@@ -248,6 +252,24 @@ export function EmployeeForm({
                             <option key={o.value} value={o.value}>{o.label}</option>
                         ))}
                     </select>
+                </div>
+
+                {/* Duration */}
+                <div>
+                    <label htmlFor="duration" className="mb-1 block text-xs font-medium text-[#374151]">
+                        {isEdit ? 'Duration (Optional)' : 'Duration'}
+                    </label>
+                    <input
+                        id="duration"
+                        type="text"
+                        placeholder="2 years"
+                        value={String(values.duration ?? '')}
+                        onChange={(e) => handleChange('duration', e.target.value)}
+                        className={inputClass('duration')}
+                    />
+                    {fieldErrors.duration && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{fieldErrors.duration}</p>
+                    )}
                 </div>
 
                 {/* Residential Address */}
@@ -372,7 +394,7 @@ export function EmployeeForm({
                 {/* File Uploads */}
                 <div>
                     <label htmlFor="profile_image" className="mb-1 block text-xs font-medium text-[#374151]">
-                        Profile Image (Optional)
+                        {isEdit ? 'Profile Image (Optional)' : 'Profile Image'}
                     </label>
                     <input
                         id="profile_image"
@@ -380,11 +402,14 @@ export function EmployeeForm({
                         onChange={(e) => handleChange('profile_image', e.target.files?.[0] ?? null)}
                         className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] file:mr-3 file:rounded-md file:border-0 file:bg-[#e9f7f0] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#058c59]"
                     />
+                    {fieldErrors.profile_image && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{fieldErrors.profile_image}</p>
+                    )}
                 </div>
 
                 <div>
                     <label htmlFor="id_verification_file" className="mb-1 block text-xs font-medium text-[#374151]">
-                        ID Document (Optional)
+                        {isEdit ? 'ID Document (Optional)' : 'ID Document'}
                     </label>
                     <input
                         id="id_verification_file"
@@ -392,6 +417,9 @@ export function EmployeeForm({
                         onChange={(e) => handleChange('id_verification_file', e.target.files?.[0] ?? null)}
                         className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] file:mr-3 file:rounded-md file:border-0 file:bg-[#e9f7f0] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#058c59]"
                     />
+                    {fieldErrors.id_verification_file && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{fieldErrors.id_verification_file}</p>
+                    )}
                 </div>
             </div>
 

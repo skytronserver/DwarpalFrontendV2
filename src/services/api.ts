@@ -39,18 +39,38 @@ api.interceptors.request.use((config) => {
     return config
 })
 
-export function getApiError(err: unknown, fallback: string): string {
-    if (axios.isAxiosError(err)) {
-        const data = err.response?.data
-        if (typeof data === 'string') return data
-        if (data?.detail) return String(data.detail)
-        if (data?.message) return String(data.message)
-        if (data && typeof data === 'object') {
-            const firstValue = Object.values(data)[0]
-            if (Array.isArray(firstValue) && firstValue.length > 0) {
-                return String(firstValue[0])
+function extractErrorMessage(val: unknown): string | null {
+    if (typeof val === 'string' && val.trim()) return val.trim()
+    if (Array.isArray(val) && val.length > 0) {
+        for (const item of val) {
+            const msg = extractErrorMessage(item)
+            if (msg) return msg
+        }
+        return null
+    }
+    if (val && typeof val === 'object') {
+        const obj = val as Record<string, unknown>
+        for (const key of ['detail', 'message', 'error', 'non_field_errors', 'errors']) {
+            if (key in obj) {
+                const msg = extractErrorMessage(obj[key])
+                if (msg) return msg
             }
         }
+        for (const [key, value] of Object.entries(obj)) {
+            if (key === 'success' || typeof value === 'boolean' || typeof value === 'number') {
+                continue
+            }
+            const msg = extractErrorMessage(value)
+            if (msg) return msg
+        }
+    }
+    return null
+}
+
+export function getApiError(err: unknown, fallback: string): string {
+    if (axios.isAxiosError(err)) {
+        const extracted = extractErrorMessage(err.response?.data)
+        if (extracted) return extracted
     }
     return fallback
 }

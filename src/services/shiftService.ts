@@ -1,0 +1,250 @@
+import { api } from './api'
+
+export type ShiftType = 'permanent' | 'temporary'
+
+export interface ShiftItem {
+    id: number
+    name: string
+    shift_type: ShiftType
+    working_days: string[]
+    start_time: string
+    end_time: string
+    description?: string
+    start_date?: string | null
+    end_date?: string | null
+    is_active?: boolean
+    created_at?: string
+}
+
+export type ShiftSubmitPayload =
+    | {
+        action: 'create'
+        name: string
+        shift_type: ShiftType
+        working_days: string[]
+        start_time: string
+        end_time: string
+        description?: string
+        start_date?: string
+        end_date?: string
+    }
+    | {
+        action: 'update'
+        shift_id: number
+        name?: string
+        shift_type?: ShiftType
+        working_days?: string[]
+        start_time?: string
+        end_time?: string
+        description?: string
+        start_date?: string | null
+        end_date?: string | null
+    }
+    | {
+        action: 'delete'
+        shift_id: number
+    }
+
+export interface ShiftApprovalPayload {
+    action: 'approve' | 'reject'
+    rejection_reason?: string
+}
+
+export interface PendingShiftSubmission {
+    id?: number
+    submission_id?: number
+    action?: 'create' | 'update' | 'delete'
+    shift_id?: number
+    status?: string
+    submitted_by?:
+    | string
+    | { name?: string; first_name?: string; last_name?: string; phone_number?: string }
+    submitted_at?: string
+    created_at?: string
+    name?: string
+    shift_type?: ShiftType
+    working_days?: string[]
+    start_time?: string
+    end_time?: string
+    description?: string
+    start_date?: string | null
+    end_date?: string | null
+    proposed_data?: Partial<ShiftItem>
+    payload?: Partial<ShiftItem>
+    data?: Partial<ShiftItem>
+}
+
+// 11A: HR submits shift create, update, or delete request (goes to Admin for approval)
+export async function submitShiftRequest(
+    payload: ShiftSubmitPayload
+): Promise<unknown> {
+    const { data } = await api.post('/shifts/submit/', payload)
+    return data
+}
+
+// 11B: Admin approves or rejects a shift submission
+export async function reviewShiftSubmission(
+    submissionId: number | string,
+    payload: ShiftApprovalPayload
+): Promise<unknown> {
+    const { data } = await api.post(
+        `/shifts/submissions/${submissionId}/approval/`,
+        payload
+    )
+    return data
+}
+
+// 11C: Admin or HR lists shifts (optionally including inactive shifts)
+export async function getShifts(
+    includeInactive = false
+): Promise<ShiftItem[]> {
+    const url = includeInactive
+        ? '/shifts/list/?include_inactive=true'
+        : '/shifts/list/'
+    const { data } = await api.get<
+        ShiftItem[] | { results?: ShiftItem[]; shifts?: ShiftItem[] }
+    >(url)
+
+    if (Array.isArray(data)) return data
+    return data.shifts ?? data.results ?? []
+}
+
+// 11C: Admin or HR views a single shift's details
+export async function getShiftById(shiftId: number): Promise<ShiftItem> {
+    const { data } = await api.get<ShiftItem>(`/shifts/${shiftId}/`)
+    return data
+}
+
+// Fetch pending shift submissions from Admin pending-tasks endpoint
+export async function getPendingShiftSubmissions(): Promise<
+    PendingShiftSubmission[]
+> {
+    const { data } = await api.get<unknown>('/admin/pending-tasks/')
+    if (!data || typeof data !== 'object') return []
+
+    const root = data as Record<string, unknown>
+    const pending =
+        root.pending_tasks && typeof root.pending_tasks === 'object'
+            ? (root.pending_tasks as Record<string, unknown>)
+            : root
+
+    const candidates = [
+        pending.shift_submissions,
+        pending.shifts,
+        pending.shift_setups,
+        pending.shift_requests,
+    ]
+
+    for (const list of candidates) {
+        if (Array.isArray(list)) return list as PendingShiftSubmission[]
+    }
+
+    return []
+}
+
+export interface ShiftAssignmentPayload {
+    shift_id: number
+    employee_ids?: number[]
+    department_ids?: number[]
+    section_ids?: number[]
+    designation_ids?: number[]
+}
+
+export interface ShiftAssignedEmployee {
+    id: number
+    first_name?: string
+    last_name?: string
+    employee_name?: string
+    email?: string
+    phone_number?: string
+    employee_code?: string
+    department?: number | string | { id: number; name: string }
+    section?: number | string | { id: number; name: string } | null
+    designation?: number | string | { id: number; name: string }
+    is_active?: boolean
+}
+
+export interface PendingShiftAssignmentSubmission {
+    id?: number
+    submission_id?: number
+    status?: string
+    submitted_by?:
+        | string
+        | { name?: string; first_name?: string; last_name?: string; phone_number?: string }
+    submitted_at?: string
+    created_at?: string
+    shift_id?: number
+    shift_name?: string
+    shift?: { id?: number; name?: string }
+    employee_ids?: number[]
+    department_ids?: number[]
+    section_ids?: number[]
+    designation_ids?: number[]
+    proposed_data?: {
+        shift_id?: number
+        shift_name?: string
+        employee_ids?: number[]
+        department_ids?: number[]
+        section_ids?: number[]
+        designation_ids?: number[]
+    }
+}
+
+// 12A: HR submits employee shift assignment request
+export async function submitShiftAssignment(
+    payload: ShiftAssignmentPayload
+): Promise<unknown> {
+    const { data } = await api.post('/shifts/assignments/submit/', payload)
+    return data
+}
+
+// 12B: Admin approves or rejects a shift assignment submission
+export async function reviewShiftAssignmentSubmission(
+    submissionId: number | string,
+    payload: ShiftApprovalPayload
+): Promise<unknown> {
+    const { data } = await api.post(
+        `/shifts/assignments/submissions/${submissionId}/approval/`,
+        payload
+    )
+    return data
+}
+
+// 12C: Admin or HR views employees currently assigned to a shift
+export async function getShiftEmployees(
+    shiftId: number
+): Promise<ShiftAssignedEmployee[]> {
+    const { data } = await api.get<
+        ShiftAssignedEmployee[] | { employees?: ShiftAssignedEmployee[] }
+    >(`/shifts/${shiftId}/employees/`)
+
+    if (Array.isArray(data)) return data
+    return data.employees ?? []
+}
+
+// Fetch pending shift assignment submissions from Admin pending-tasks endpoint
+export async function getPendingShiftAssignmentSubmissions(): Promise<
+    PendingShiftAssignmentSubmission[]
+> {
+    const { data } = await api.get<unknown>('/admin/pending-tasks/')
+    if (!data || typeof data !== 'object') return []
+
+    const root = data as Record<string, unknown>
+    const pending =
+        root.pending_tasks && typeof root.pending_tasks === 'object'
+            ? (root.pending_tasks as Record<string, unknown>)
+            : root
+
+    const candidates = [
+        pending.shift_assignment_submissions,
+        pending.shift_assignments,
+        pending.assignment_submissions,
+        pending.employee_shift_assignments,
+    ]
+
+    for (const list of candidates) {
+        if (Array.isArray(list)) return list as PendingShiftAssignmentSubmission[]
+    }
+
+    return []
+}

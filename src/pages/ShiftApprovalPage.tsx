@@ -30,11 +30,6 @@ export default function ShiftApprovalPage() {
     const [rejectionReasons, setRejectionReasons] = useState<Record<string, string>>({})
     const [submittingId, setSubmittingId] = useState<string | null>(null)
 
-    // Manual submission ID fallback
-    const [manualId, setManualId] = useState('')
-    const [manualReason, setManualReason] = useState('')
-    const [isManualSubmitting, setIsManualSubmitting] = useState(false)
-
     const loadSubmissions = async () => {
         setIsLoading(true)
         setError('')
@@ -72,8 +67,7 @@ export default function ShiftApprovalPage() {
     const submitDecision = async (
         id: string,
         action: 'approve' | 'reject',
-        reason: string,
-        isManual = false
+        reason: string
     ) => {
         setError('')
         setSuccessMessage('')
@@ -87,11 +81,7 @@ export default function ShiftApprovalPage() {
             return
         }
 
-        if (isManual) {
-            setIsManualSubmitting(true)
-        } else {
-            setSubmittingId(id)
-        }
+        setSubmittingId(id)
 
         try {
             await reviewShiftSubmission(
@@ -102,10 +92,6 @@ export default function ShiftApprovalPage() {
             )
             setSubmissions((prev) => prev.filter((item) => getSubmissionId(item) !== id.trim()))
             setRejectingId(null)
-            if (isManual) {
-                setManualId('')
-                setManualReason('')
-            }
             setSuccessMessage(
                 action === 'approve'
                     ? `Shift submission #${id} approved.`
@@ -115,7 +101,6 @@ export default function ShiftApprovalPage() {
             setError(getApiError(err, `Failed to ${action} shift submission.`))
         } finally {
             setSubmittingId(null)
-            setIsManualSubmitting(false)
         }
     }
 
@@ -325,55 +310,6 @@ export default function ShiftApprovalPage() {
                 </div>
             )}
 
-            <details className="rounded-xl border border-[#e5e7eb] bg-white p-5">
-                <summary className="cursor-pointer text-xs font-semibold text-[#374151]">
-                    Approve / Reject by Submission ID manually
-                </summary>
-                <div className="mt-4 space-y-3">
-                    <div>
-                        <label className="mb-1 block text-xs font-medium text-[#374151]">
-                            Submission ID
-                        </label>
-                        <input
-                            type="text"
-                            value={manualId}
-                            onChange={(e) => setManualId(e.target.value)}
-                            placeholder="Enter submission ID (e.g. 1)"
-                            className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] outline-none focus:border-[#058c59]"
-                        />
-                    </div>
-                    <div>
-                        <label className="mb-1 block text-xs font-medium text-[#374151]">
-                            Rejection Reason (required only when rejecting)
-                        </label>
-                        <textarea
-                            rows={2}
-                            value={manualReason}
-                            onChange={(e) => setManualReason(e.target.value)}
-                            placeholder="The requested shift timings are not suitable."
-                            className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] outline-none focus:border-[#058c59]"
-                        />
-                    </div>
-                    <div className="flex justify-end gap-2">
-                        <button
-                            type="button"
-                            disabled={isManualSubmitting}
-                            onClick={() => submitDecision(manualId, 'reject', manualReason, true)}
-                            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60 cursor-pointer"
-                        >
-                            Reject Submission
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isManualSubmitting}
-                            onClick={() => submitDecision(manualId, 'approve', '', true)}
-                            className="rounded-lg bg-[#058c59] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#04784c] disabled:opacity-60 cursor-pointer"
-                        >
-                            Approve Submission
-                        </button>
-                    </div>
-                </div>
-            </details>
         </div>
     )
 }

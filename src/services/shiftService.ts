@@ -115,31 +115,46 @@ export async function getShiftById(shiftId: number): Promise<ShiftItem> {
     return data
 }
 
-// Fetch pending shift submissions from Admin pending-tasks endpoint
-export async function getPendingShiftSubmissions(): Promise<
-    PendingShiftSubmission[]
-> {
-    const { data } = await api.get<unknown>('/admin/pending-tasks/')
-    if (!data || typeof data !== 'object') return []
+function extractPendingList<T>(raw: unknown, keys: string[]): T[] {
+    if (Array.isArray(raw)) return raw as T[]
+    if (!raw || typeof raw !== 'object') return []
 
-    const root = data as Record<string, unknown>
+    const root = raw as Record<string, unknown>
+    if (Array.isArray(root.pending_tasks)) {
+        return root.pending_tasks as T[]
+    }
+
     const pending =
         root.pending_tasks && typeof root.pending_tasks === 'object'
             ? (root.pending_tasks as Record<string, unknown>)
             : root
 
-    const candidates = [
-        pending.shift_submissions,
-        pending.shifts,
-        pending.shift_setups,
-        pending.shift_requests,
-    ]
-
-    for (const list of candidates) {
-        if (Array.isArray(list)) return list as PendingShiftSubmission[]
+    for (const source of [pending, root]) {
+        for (const key of keys) {
+            if (Array.isArray(source[key])) {
+                return source[key] as T[]
+            }
+        }
     }
 
     return []
+}
+
+// Fetch pending shift submissions from Admin pending-tasks endpoint
+export async function getPendingShiftSubmissions(): Promise<
+    PendingShiftSubmission[]
+> {
+    const { data } = await api.get<unknown>('/admin/pending-tasks/shift_submissions/')
+    return extractPendingList<PendingShiftSubmission>(data, [
+        'shift_submissions',
+        'shifts',
+        'shift_setups',
+        'shift_requests',
+        'tasks',
+        'results',
+        'submissions',
+        'data',
+    ])
 }
 
 export interface ShiftAssignmentPayload {
@@ -175,8 +190,15 @@ export interface PendingShiftAssignmentSubmission {
     created_at?: string
     shift_id?: number
     shift_name?: string
-    shift?: { id?: number; name?: string }
+    shift?: {
+        id?: number
+        name?: string
+        shift_type?: ShiftType
+        start_time?: string
+        end_time?: string
+    }
     employee_ids?: number[]
+    employees?: ShiftAssignedEmployee[]
     department_ids?: number[]
     section_ids?: number[]
     designation_ids?: number[]
@@ -226,25 +248,15 @@ export async function getShiftEmployees(
 export async function getPendingShiftAssignmentSubmissions(): Promise<
     PendingShiftAssignmentSubmission[]
 > {
-    const { data } = await api.get<unknown>('/admin/pending-tasks/')
-    if (!data || typeof data !== 'object') return []
-
-    const root = data as Record<string, unknown>
-    const pending =
-        root.pending_tasks && typeof root.pending_tasks === 'object'
-            ? (root.pending_tasks as Record<string, unknown>)
-            : root
-
-    const candidates = [
-        pending.shift_assignment_submissions,
-        pending.shift_assignments,
-        pending.assignment_submissions,
-        pending.employee_shift_assignments,
-    ]
-
-    for (const list of candidates) {
-        if (Array.isArray(list)) return list as PendingShiftAssignmentSubmission[]
-    }
-
-    return []
+    const { data } = await api.get<unknown>('/admin/pending-tasks/shift_assignments/')
+    return extractPendingList<PendingShiftAssignmentSubmission>(data, [
+        'shift_assignments',
+        'shift_assignment_submissions',
+        'assignment_submissions',
+        'employee_shift_assignments',
+        'tasks',
+        'results',
+        'submissions',
+        'data',
+    ])
 }

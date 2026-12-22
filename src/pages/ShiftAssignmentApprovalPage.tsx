@@ -30,10 +30,6 @@ export default function ShiftAssignmentApprovalPage() {
   const [rejectionReasons, setRejectionReasons] = useState<Record<string, string>>({})
   const [submittingId, setSubmittingId] = useState<string | null>(null)
 
-  const [manualId, setManualId] = useState('')
-  const [manualReason, setManualReason] = useState('')
-  const [isManualSubmitting, setIsManualSubmitting] = useState(false)
-
   const loadSubmissions = async () => {
     setIsLoading(true)
     setError('')
@@ -71,8 +67,7 @@ export default function ShiftAssignmentApprovalPage() {
   const submitDecision = async (
     id: string,
     action: 'approve' | 'reject',
-    reason: string,
-    isManual = false
+    reason: string
   ) => {
     setError('')
     setSuccessMessage('')
@@ -86,11 +81,7 @@ export default function ShiftAssignmentApprovalPage() {
       return
     }
 
-    if (isManual) {
-      setIsManualSubmitting(true)
-    } else {
-      setSubmittingId(id)
-    }
+    setSubmittingId(id)
 
     try {
       await reviewShiftAssignmentSubmission(
@@ -101,10 +92,6 @@ export default function ShiftAssignmentApprovalPage() {
       )
       setSubmissions((prev) => prev.filter((item) => getSubmissionId(item) !== id.trim()))
       setRejectingId(null)
-      if (isManual) {
-        setManualId('')
-        setManualReason('')
-      }
       setSuccessMessage(
         action === 'approve'
           ? `Shift assignment #${id} approved.`
@@ -114,7 +101,6 @@ export default function ShiftAssignmentApprovalPage() {
       setError(getApiError(err, `Failed to ${action} shift assignment.`))
     } finally {
       setSubmittingId(null)
-      setIsManualSubmitting(false)
     }
   }
 
@@ -184,10 +170,15 @@ export default function ShiftAssignmentApprovalPage() {
               item.shift?.name ||
               source.shift_name ||
               `Shift #${source.shift_id ?? item.shift?.id ?? subId}`
+            const employeesList = item.employees ?? []
             const empIds = source.employee_ids ?? []
             const deptIds = source.department_ids ?? []
             const secIds = source.section_ids ?? []
             const desigIds = source.designation_ids ?? []
+            const shiftTimings =
+              item.shift?.start_time && item.shift?.end_time
+                ? `${item.shift.start_time} – ${item.shift.end_time}`
+                : ''
             const submitter = getSubmitterLabel(item)
             const timestamp = item.submitted_at ?? item.created_at
             const isBusy = submittingId === subId
@@ -213,6 +204,11 @@ export default function ShiftAssignmentApprovalPage() {
 
                     <h2 className="mt-2 text-sm font-bold text-[#111827]">
                       {shiftLabel}
+                      {shiftTimings && (
+                        <span className="ml-2 text-xs font-medium text-[#058c59]">
+                          ({shiftTimings})
+                        </span>
+                      )}
                     </h2>
 
                     {(submitter || timestamp) && (
@@ -248,31 +244,80 @@ export default function ShiftAssignmentApprovalPage() {
                   )}
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg bg-[#f9fafb] p-3.5 text-xs sm:grid-cols-2">
-                  <div>
-                    <span className="font-semibold text-[#6b7280]">Employee IDs: </span>
-                    <span className="text-[#111827]">
-                      {empIds.length > 0 ? empIds.join(', ') : 'None'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="font-semibold text-[#6b7280]">Department IDs: </span>
-                    <span className="text-[#111827]">
-                      {deptIds.length > 0 ? deptIds.join(', ') : 'None'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="font-semibold text-[#6b7280]">Section IDs: </span>
-                    <span className="text-[#111827]">
-                      {secIds.length > 0 ? secIds.join(', ') : 'None'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="font-semibold text-[#6b7280]">Designation IDs: </span>
-                    <span className="text-[#111827]">
-                      {desigIds.length > 0 ? desigIds.join(', ') : 'None'}
-                    </span>
-                  </div>
+                <div className="mt-4 space-y-3 rounded-lg bg-[#f9fafb] p-3.5 text-xs">
+                  {employeesList.length > 0 ? (
+                    <div>
+                      <p className="mb-2 font-semibold text-[#6b7280]">
+                        Employees ({employeesList.length})
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {employeesList.map((emp) => {
+                          const fullName =
+                            emp.employee_name ||
+                            [emp.first_name, emp.last_name].filter(Boolean).join(' ') ||
+                            `Employee #${emp.id}`
+                          const deptLabel =
+                            typeof emp.department === 'object' && emp.department
+                              ? emp.department.name
+                              : emp.department
+                          const desigLabel =
+                            typeof emp.designation === 'object' && emp.designation
+                              ? emp.designation.name
+                              : emp.designation
+                          return (
+                            <div
+                              key={emp.id}
+                              className="flex items-center justify-between rounded-lg border border-[#e5e7eb] bg-white px-3 py-2"
+                            >
+                              <div>
+                                <p className="font-semibold text-[#111827]">{fullName}</p>
+                                <p className="text-[11px] text-[#6b7280]">
+                                  {[deptLabel, desigLabel].filter(Boolean).join(' · ') ||
+                                    emp.email ||
+                                    emp.phone_number}
+                                </p>
+                              </div>
+                              {emp.employee_code && (
+                                <span className="rounded bg-[#f3f5f8] px-2 py-0.5 text-[11px] font-semibold text-[#374151]">
+                                  {emp.employee_code}
+                                </span>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="font-semibold text-[#6b7280]">Employee IDs: </span>
+                      <span className="text-[#111827]">
+                        {empIds.length > 0 ? empIds.join(', ') : 'None'}
+                      </span>
+                    </div>
+                  )}
+
+                  {(deptIds.length > 0 || secIds.length > 0 || desigIds.length > 0) && (
+                    <div className="grid grid-cols-1 gap-2 border-t border-[#e5e7eb] pt-2.5 sm:grid-cols-3">
+                      <div>
+                        <span className="font-semibold text-[#6b7280]">Department IDs: </span>
+                        <span className="text-[#111827]">
+                          {deptIds.length > 0 ? deptIds.join(', ') : 'All'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="font-semibold text-[#6b7280]">Section IDs: </span>
+                        <span className="text-[#111827]">
+                          {secIds.length > 0 ? secIds.join(', ') : 'All'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="font-semibold text-[#6b7280]">Designation IDs: </span>
+                        <span className="text-[#111827]">
+                          {desigIds.length > 0 ? desigIds.join(', ') : 'All'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {isRejectOpen && subId && (
@@ -319,55 +364,6 @@ export default function ShiftAssignmentApprovalPage() {
         </div>
       )}
 
-      <details className="rounded-xl border border-[#e5e7eb] bg-white p-5">
-        <summary className="cursor-pointer text-xs font-semibold text-[#374151]">
-          Approve / Reject by Submission ID manually
-        </summary>
-        <div className="mt-4 space-y-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#374151]">
-              Submission ID
-            </label>
-            <input
-              type="text"
-              value={manualId}
-              onChange={(e) => setManualId(e.target.value)}
-              placeholder="Enter submission ID (e.g. 1)"
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] outline-none focus:border-[#058c59]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#374151]">
-              Rejection Reason (required only when rejecting)
-            </label>
-            <textarea
-              rows={2}
-              value={manualReason}
-              onChange={(e) => setManualReason(e.target.value)}
-              placeholder="Employees need to be assigned to a different shift."
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] outline-none focus:border-[#058c59]"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              disabled={isManualSubmitting}
-              onClick={() => submitDecision(manualId, 'reject', manualReason, true)}
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60 cursor-pointer"
-            >
-              Reject Submission
-            </button>
-            <button
-              type="button"
-              disabled={isManualSubmitting}
-              onClick={() => submitDecision(manualId, 'approve', '', true)}
-              className="rounded-lg bg-[#058c59] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#04784c] disabled:opacity-60 cursor-pointer"
-            >
-              Approve Submission
-            </button>
-          </div>
-        </div>
-      </details>
     </div>
   )
 }

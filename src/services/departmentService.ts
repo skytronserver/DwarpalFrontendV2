@@ -108,9 +108,9 @@ function extractTaskList(raw: unknown): PendingTaskItem[] {
     return []
 }
 
-// Fetch pending tasks for Admin approval
+// Fetch pending department setups for Admin approval
 export async function getAdminPendingTasks(): Promise<PendingTaskItem[]> {
-    const { data } = await api.get<unknown>('/admin/pending-tasks/')
+    const { data } = await api.get<unknown>('/admin/pending-tasks/department_setups/')
     return extractTaskList(data)
 }
 

@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import {
   Building2,
   CalendarCheck,
+  CalendarDays,
   CheckCircle2,
   Clock,
   LayoutDashboard,
@@ -133,6 +134,22 @@ const menuItems: MenuItem[] = [
     label: 'Assignment Approval',
     path: '/shifts/assignments/approval',
     icon: UserCheck,
+    section: 'Menu',
+    roles: ['admin'],
+  },
+
+  // Holiday links
+  {
+    label: 'Holidays',
+    path: '/holidays',
+    icon: CalendarDays,
+    section: 'Menu',
+    roles: ['hr', 'admin'],
+  },
+  {
+    label: 'Holiday Approval',
+    path: '/holidays/approval',
+    icon: CheckCircle2,
     section: 'Menu',
     roles: ['admin'],
   },

@@ -13,6 +13,8 @@ import AssignShiftPage from '../pages/AssignShiftPage'
 import ShiftApprovalPage from '../pages/ShiftApprovalPage'
 import ShiftAssignmentApprovalPage from '../pages/ShiftAssignmentApprovalPage'
 import ShiftPage from '../pages/ShiftPage'
+import HolidayApprovalPage from '../pages/HolidayApprovalPage'
+import HolidaysPage from '../pages/HolidaysPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -93,6 +95,18 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/shifts/assignments/approval',
     element: <ShiftAssignmentApprovalPage />,
+    roles: ['admin'],
+  },
+
+  // Holiday Management routes
+  {
+    path: '/holidays',
+    element: <HolidaysPage />,
+    roles: ['hr', 'admin'],
+  },
+  {
+    path: '/holidays/approval',
+    element: <HolidayApprovalPage />,
     roles: ['admin'],
   },
 

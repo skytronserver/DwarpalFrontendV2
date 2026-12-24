@@ -260,3 +260,68 @@ export async function getPendingShiftAssignmentSubmissions(): Promise<
         'data',
     ])
 }
+
+export interface ShiftUpdatePayload {
+    shift_id: number
+    employee_ids: number[]
+    reason: string
+}
+
+export interface PendingShiftUpdateRequest {
+    id?: number
+    update_id?: number
+    shift?: {
+        id?: number
+        name?: string
+        shift_type?: ShiftType
+        start_time?: string
+        end_time?: string
+    }
+    employee_ids?: number[]
+    employees?: (ShiftAssignedEmployee & {
+        assigned_shifts?: { shift_id: number; shift_name: string }[]
+    })[]
+    reason?: string
+    submitted_by?:
+        | string
+        | { name?: string; first_name?: string; last_name?: string; phone_number?: string }
+    submitted_at?: string
+    created_at?: string
+    status?: string
+}
+
+// 12F.1: HR submits a request to change employee(s)' active shift
+export async function submitShiftUpdateRequest(
+    payload: ShiftUpdatePayload
+): Promise<unknown> {
+    const { data } = await api.post('/shifts/assignments/updates/submit/', payload)
+    return data
+}
+
+// 12F.2: Admin lists pending shift update requests
+export async function getPendingShiftUpdateRequests(): Promise<
+    PendingShiftUpdateRequest[]
+> {
+    const { data } = await api.get<unknown>(
+        '/admin/pending-tasks/shift-assignment-updates/'
+    )
+    return extractPendingList<PendingShiftUpdateRequest>(data, [
+        'results',
+        'update_requests',
+        'shift_assignment_updates',
+        'tasks',
+        'data',
+    ])
+}
+
+// 12F.3 & 12F.4: Admin approves or rejects a shift update request
+export async function reviewShiftUpdateRequest(
+    updateId: number | string,
+    payload: ShiftApprovalPayload
+): Promise<unknown> {
+    const { data } = await api.post(
+        `/shifts/assignments/updates/${updateId}/approval/`,
+        payload
+    )
+    return data
+}

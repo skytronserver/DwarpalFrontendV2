@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogOut, Menu, Settings, User } from 'lucide-react'
+import { KeyRound, LogOut, Menu, Settings, User } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import {
   AUTH_TOKEN_KEY,
@@ -73,6 +73,18 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
                 Dwarpal Portal
               </p>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false)
+                navigate('/change-password')
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#374151] transition-colors hover:bg-[#e9f7f0] hover:text-[#058c59] cursor-pointer"
+            >
+              <KeyRound size={14} />
+              <span>Change Password</span>
+            </button>
 
             <div className="pt-1.5">
               <button

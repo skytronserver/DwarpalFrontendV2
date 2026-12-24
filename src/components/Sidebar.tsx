@@ -154,6 +154,15 @@ const menuItems: MenuItem[] = [
     roles: ['admin'],
   },
 
+  // Tech Admin links
+  {
+    label: 'Access Points',
+    path: '/tech-admin/access-points',
+    icon: ShieldCheck,
+    section: 'Menu',
+    roles: ['techadmin'],
+  },
+
 ]
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>

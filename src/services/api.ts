@@ -12,18 +12,20 @@ export const api = axios.create({
 //Authentication (Token handling)
 export const AUTH_TOKEN_KEY = 'auth_token'
 export const USER_ROLE_KEY = 'user_role'
-export type UserRole = 'superadmin' | 'admin' | 'hr'
+export type UserRole = 'superadmin' | 'admin' | 'hr' | 'techadmin'
 
 export function normalizeRole(rawRole?: string | null): UserRole {
     const value = (rawRole ?? '').toLowerCase().replace(/[\s_-]/g, '')
     if (value === 'superadmin') return 'superadmin'
     if (value === 'hr') return 'hr'
+    if (value === 'techadmin') return 'techadmin'
     return 'admin'
 }
 
 export function getRoleHomePath(role: UserRole): string {
     if (role === 'superadmin') return '/dashboard'
     if (role === 'hr') return '/departments'
+    if (role === 'techadmin') return '/tech-admin/access-points'
     return '/hr/create'
 }
 

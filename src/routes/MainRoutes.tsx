@@ -16,6 +16,7 @@ import ShiftPage from '../pages/ShiftPage'
 import HolidayApprovalPage from '../pages/HolidayApprovalPage'
 import HolidaysPage from '../pages/HolidaysPage'
 import ChangePasswordPage from '../pages/ChangePasswordPage'
+import AccessPointsPage from '../pages/AccessPointsPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -115,7 +116,14 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/change-password',
     element: <ChangePasswordPage />,
-    roles: ['superadmin', 'admin', 'hr'],
+    roles: ['superadmin', 'admin', 'hr', 'techadmin'],
+  },
+
+  // Tech Admin routes
+  {
+    path: '/tech-admin/access-points',
+    element: <AccessPointsPage />,
+    roles: ['techadmin'],
   },
 
 ]

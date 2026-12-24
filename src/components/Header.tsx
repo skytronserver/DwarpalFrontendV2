@@ -67,7 +67,9 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
                   ? 'Super Admin'
                   : role === 'hr'
                     ? 'HR'
-                    : 'Organization Admin'}
+                    : role === 'techadmin'
+                      ? 'Tech Admin'
+                      : 'Organization Admin'}
               </p>
               <p className="mt-0.5 text-[11px] text-[#6b7280]">
                 Dwarpal Portal

@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, ShieldCheck } from 'lucide-react'
 import { getApiError } from '../services/api'
 import {
   createAccessPoint,
+  getAccessPointsDropdown,
   type AccessPointItem,
 } from '../services/techAdminService'
 
@@ -25,12 +26,37 @@ export default function AccessPointsPage() {
   )
 
   const [name, setName] = useState('')
-  const [pointType, setPointType] = useState('')
   const [description, setDescription] = useState('')
   const [isCreating, setIsCreating] = useState(false)
 
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+
+  useEffect(() => {
+    let ignore = false
+
+    getAccessPointsDropdown()
+      .then((dropdownItems) => {
+        if (ignore) return
+        setAccessPoints((prev) => {
+          const byId = new Map(prev.map((item) => [item.id, item]))
+          return dropdownItems.map((item) => ({
+            id: item.id,
+            name: item.name,
+            point_type: byId.get(item.id)?.point_type ?? 'active',
+            description: byId.get(item.id)?.description,
+            is_active: true,
+          }))
+        })
+      })
+      .catch(() => {
+        // Keep locally saved list if dropdown call fails
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [])
 
   const handleCreateAccessPoint = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -41,16 +67,11 @@ export default function AccessPointsPage() {
       setError('Access point name is required.')
       return
     }
-    if (!pointType.trim()) {
-      setError('Point type is required.')
-      return
-    }
 
     setIsCreating(true)
     try {
       const created = await createAccessPoint({
         name: name.trim(),
-        point_type: pointType.trim(),
         ...(description.trim() ? { description: description.trim() } : {}),
       })
       const nextList = [
@@ -60,7 +81,6 @@ export default function AccessPointsPage() {
       setAccessPoints(nextList)
       localStorage.setItem(SAVED_ACCESS_POINTS_KEY, JSON.stringify(nextList))
       setName('')
-      setPointType('')
       setDescription('')
       setSuccessMessage(
         `Access Point "${created.name}" (#${created.id}) created.`
@@ -112,32 +132,17 @@ export default function AccessPointsPage() {
         </div>
 
         <form onSubmit={handleCreateAccessPoint} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#374151]">
-                Access Point Name *
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Main Entry Gate"
-                className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#374151]">
-                Point Type *
-              </label>
-              <input
-                type="text"
-                value={pointType}
-                onChange={(e) => setPointType(e.target.value)}
-                placeholder="main_entry"
-                className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[#374151]">
+              Access Point Name *
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Second Floor Gate"
+              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+            />
           </div>
 
           <div>
@@ -148,7 +153,7 @@ export default function AccessPointsPage() {
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Main entry gate of the organization."
+              placeholder="Access point located on the second floor."
               className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
             />
           </div>

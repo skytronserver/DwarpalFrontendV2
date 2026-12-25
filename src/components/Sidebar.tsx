@@ -7,6 +7,7 @@ import {
   Clock,
   LayoutDashboard,
   PlusCircle,
+  Route,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -159,6 +160,14 @@ const menuItems: MenuItem[] = [
     label: 'Access Points',
     path: '/tech-admin/access-points',
     icon: ShieldCheck,
+    section: 'Menu',
+    roles: ['techadmin'],
+  },
+
+  {
+    label: 'Department Routes',
+    path: '/tech-admin/department-routes',
+    icon: Route,
     section: 'Menu',
     roles: ['techadmin'],
   },

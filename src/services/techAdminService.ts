@@ -21,7 +21,7 @@ export interface AccessPointItem {
 
 export interface CreateAccessPointPayload {
   name: string
-  point_type: AccessPointType | string
+  point_type?: AccessPointType | string
   description?: string
 }
 
@@ -29,9 +29,10 @@ export interface DepartmentRouteItem {
   id?: number
   route_id?: number
   organization?: number
-  department?: number
+  department?: number | { id: number; name: string }
   department_id?: number
   department_name?: string
+  department_gate_id?: number | null
   version?: number
   approval_status?: string
   is_active?: boolean
@@ -44,6 +45,7 @@ export interface DepartmentRouteItem {
 export interface CreateDepartmentRoutePayload {
   department_id: number
   access_point_ids: number[]
+  department_gate_id?: number
 }
 
 export interface RouteApprovalPayload {
@@ -57,11 +59,17 @@ export interface ManualAccessPointAssignPayload {
   remarks?: string
 }
 
+export interface AccessPointDropdownItem {
+  id: number
+  name: string
+}
+
 export interface AvailableDepartmentItem {
   id: number
   key?: string
   name: string
   description?: string
+  sections?: { id: number; name: string; description?: string }[]
 }
 
 export interface AccessRoutesOverviewResponse {
@@ -114,6 +122,19 @@ export async function createAccessPoint(
   return data
 }
 
+// 18A.1: Tech Admin fetches active access points dropdown (sorted alphabetically)
+export async function getAccessPointsDropdown(): Promise<
+  AccessPointDropdownItem[]
+> {
+  const { data } = await api.get<
+    | AccessPointDropdownItem[]
+    | { access_points?: AccessPointDropdownItem[]; results?: AccessPointDropdownItem[] }
+  >('/tech-admin/access-points/dropdown/')
+
+  if (Array.isArray(data)) return data
+  return data.access_points ?? data.results ?? []
+}
+
 // 18B: Tech Admin creates a draft department route
 export async function createDepartmentRoute(
   payload: CreateDepartmentRoutePayload
@@ -125,14 +146,14 @@ export async function createDepartmentRoute(
   return data
 }
 
-// 18C: Tech Admin updates access points order on a draft route
+// 18C: Tech Admin updates access points order and department gate on a draft route
 export async function updateDepartmentRouteDraft(
   routeId: number,
-  accessPointIds: number[]
+  payload: { access_point_ids: number[]; department_gate_id?: number }
 ): Promise<DepartmentRouteItem> {
   const { data } = await api.put<DepartmentRouteItem>(
     `/tech-admin/department-routes/${routeId}/update/`,
-    { access_point_ids: accessPointIds }
+    payload
   )
   return data
 }
@@ -142,7 +163,8 @@ export async function submitDepartmentRoute(
   routeId: number
 ): Promise<DepartmentRouteItem> {
   const { data } = await api.post<DepartmentRouteItem>(
-    `/tech-admin/department-routes/${routeId}/submit/`
+    `/tech-admin/department-routes/${routeId}/submit/`,
+    {}
   )
   return data
 }
@@ -209,27 +231,28 @@ export async function unassignAccessPointFromEmployee(
   return data
 }
 
-// 18I: Tech Admin fetches available departments (falls back to /departments/)
+// 18A.2 / 18I: Tech Admin fetches available departments
 export async function getAvailableDepartments(): Promise<
   AvailableDepartmentItem[]
 > {
-  try {
-    const { data } = await api.get<
-      | AvailableDepartmentItem[]
-      | { departments?: AvailableDepartmentItem[]; results?: AvailableDepartmentItem[] }
-    >('/tech-admin/available-departments/')
+  const { data } = await api.get<
+    | AvailableDepartmentItem[]
+    | {
+      available_departments?: AvailableDepartmentItem[]
+      departments?: AvailableDepartmentItem[]
+      results?: AvailableDepartmentItem[]
+      data?: AvailableDepartmentItem[]
+    }
+  >('/tech-admin/available-departments/')
 
-    if (Array.isArray(data)) return data
-    const list = data.departments ?? data.results
-    if (Array.isArray(list)) return list
-  } catch {
-    // Fallback to approved organization departments endpoint
-  }
-
-  const { data } = await api.get<{ departments?: AvailableDepartmentItem[] }>(
-    '/departments/'
+  if (Array.isArray(data)) return data
+  return (
+    data.available_departments ??
+    data.departments ??
+    data.results ??
+    data.data ??
+    []
   )
-  return data.departments ?? []
 }
 
 // 18J: Organization-wide access routes overview

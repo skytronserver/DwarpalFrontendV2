@@ -18,6 +18,7 @@ import HolidaysPage from '../pages/HolidaysPage'
 import ChangePasswordPage from '../pages/ChangePasswordPage'
 import AccessPointsPage from '../pages/AccessPointsPage'
 import DepartmentRoutesPage from '../pages/DepartmentRoutesPage'
+import RouteApprovalPage from '../pages/RouteApprovalPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -131,6 +132,11 @@ export const mainRoutes: AppRoute[] = [
     path: '/tech-admin/department-routes',
     element: <DepartmentRoutesPage />,
     roles: ['techadmin'],
+  },
+  {
+    path: '/routes/approval',
+    element: <RouteApprovalPage />,
+    roles: ['admin'],
   },
 
 ]

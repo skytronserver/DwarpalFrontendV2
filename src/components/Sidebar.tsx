@@ -171,6 +171,13 @@ const menuItems: MenuItem[] = [
     section: 'Menu',
     roles: ['techadmin'],
   },
+  {
+    label: 'Route Approval',
+    path: '/routes/approval',
+    icon: Route,
+    section: 'Menu',
+    roles: ['admin'],
+  },
 
 ]
 

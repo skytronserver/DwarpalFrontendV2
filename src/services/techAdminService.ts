@@ -38,6 +38,8 @@ export interface DepartmentRouteItem {
   is_active?: boolean
   rejection_reason?: string
   submitted_by_id?: number
+  submitted_by?: string
+  submitted_at?: string
   access_points: AccessPointItem[]
   created_by?: number
 }
@@ -173,28 +175,12 @@ export async function submitDepartmentRoute(
 export async function getPendingDepartmentRoutes(): Promise<
   DepartmentRouteItem[]
 > {
-  try {
-    const { data } = await api.get<{
-      results?: DepartmentRouteItem[]
-      department_routes?: DepartmentRouteItem[]
-    }>('/admin/pending-tasks/department_routes/')
-
-    const dedicated = data.results ?? data.department_routes ?? []
-    if (dedicated.length > 0) return dedicated
-  } catch {
-    // Fall back to /admin/pending-tasks/ below
-  }
-
   const { data } = await api.get<{
-    pending_tasks?: { department_routes?: DepartmentRouteItem[] }
+    results?: DepartmentRouteItem[]
     department_routes?: DepartmentRouteItem[]
-  }>('/admin/pending-tasks/')
+  }>('/admin/pending-tasks/department_routes/')
 
-  return (
-    data.pending_tasks?.department_routes ??
-    data.department_routes ??
-    []
-  )
+  return data.results ?? data.department_routes ?? []
 }
 
 // 18F: Admin approves or rejects a pending department route

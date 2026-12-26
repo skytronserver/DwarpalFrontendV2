@@ -112,7 +112,7 @@ export default function CameraVerificationPage() {
     setVerificationError('')
 
     try {
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 1000))
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 10000))
 
       const canvas = document.createElement('canvas')
       canvas.width = video.videoWidth

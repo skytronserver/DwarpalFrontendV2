@@ -179,6 +179,21 @@ const menuItems: MenuItem[] = [
     roles: ['admin'],
   },
 
+  {
+    label: 'Assign Access Points',
+    path: '/tech-admin/access-point-assignments',
+    icon: UserCheck,
+    section: 'Menu',
+    roles: ['techadmin'],
+  },
+  {
+    label: 'Access Routes Overview',
+    path: '/access-routes/overview',
+    icon: Users,
+    section: 'Menu',
+    roles: ['admin', 'techadmin', 'hr'],
+  },
+
 ]
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>

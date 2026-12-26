@@ -19,6 +19,8 @@ import ChangePasswordPage from '../pages/ChangePasswordPage'
 import AccessPointsPage from '../pages/AccessPointsPage'
 import DepartmentRoutesPage from '../pages/DepartmentRoutesPage'
 import RouteApprovalPage from '../pages/RouteApprovalPage'
+import AccessPointAssignmentsPage from '../pages/AccessPointAssignmentsPage'
+import AccessRoutesOverviewPage from '../pages/AccessRoutesOverviewPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -137,6 +139,17 @@ export const mainRoutes: AppRoute[] = [
     path: '/routes/approval',
     element: <RouteApprovalPage />,
     roles: ['admin'],
+  },
+
+  {
+    path: '/tech-admin/access-point-assignments',
+    element: <AccessPointAssignmentsPage />,
+    roles: ['techadmin'],
+  },
+  {
+    path: '/access-routes/overview',
+    element: <AccessRoutesOverviewPage />,
+    roles: ['admin', 'techadmin', 'hr'],
   },
 
 ]

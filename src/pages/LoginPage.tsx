@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type SVGProps } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Camera } from 'lucide-react'
 import { DwarpalBrandPanel } from '../components/DwarpalLogo'
 import {
   AUTH_TOKEN_KEY,
@@ -316,6 +317,14 @@ export default function LoginPage() {
                   className="w-full h-12 rounded-lg bg-[#058c59] hover:bg-[#04784c] active:bg-[#036741] disabled:opacity-70 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-[0_6px_16px_-4px_rgba(5,140,89,0.45)] transition-all cursor-pointer"
                 >
                   {isSubmitting ? 'Signing In...' : 'Sign In'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/camera-verification')}
+                  className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#058c59] text-sm font-semibold text-[#058c59] transition-colors hover:bg-[#e9f7f0]"
+                >
+                  <Camera size={17} />
+                  Scan Now
                 </button>
               </form>
             </>

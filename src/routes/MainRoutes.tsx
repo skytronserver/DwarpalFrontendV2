@@ -21,6 +21,7 @@ import DepartmentRoutesPage from '../pages/DepartmentRoutesPage'
 import RouteApprovalPage from '../pages/RouteApprovalPage'
 import AccessPointAssignmentsPage from '../pages/AccessPointAssignmentsPage'
 import AccessRoutesOverviewPage from '../pages/AccessRoutesOverviewPage'
+import CameraPairingPage from '../pages/CameraPairingPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -127,6 +128,11 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/tech-admin/access-points',
     element: <AccessPointsPage />,
+    roles: ['techadmin'],
+  },
+  {
+    path: '/tech-admin/camera-pairing',
+    element: <CameraPairingPage />,
     roles: ['techadmin'],
   },
 

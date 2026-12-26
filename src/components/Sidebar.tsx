@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   Building2,
+  Camera,
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
@@ -160,6 +161,13 @@ const menuItems: MenuItem[] = [
     label: 'Access Points',
     path: '/tech-admin/access-points',
     icon: ShieldCheck,
+    section: 'Menu',
+    roles: ['techadmin'],
+  },
+  {
+    label: 'Camera Pairing',
+    path: '/tech-admin/camera-pairing',
+    icon: Camera,
     section: 'Menu',
     roles: ['techadmin'],
   },

@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import {
   Building2,
   Camera,
+  ClipboardCheck,
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
@@ -27,7 +28,7 @@ interface MenuItem {
   label: string
   path: string
   icon: typeof LayoutDashboard
-  section: 'Menu' | 'Create New'
+  section: 'Overview' | 'Management' | 'Approvals' | 'Create New'
   roles: UserRole[]
 }
 
@@ -37,7 +38,7 @@ const menuItems: MenuItem[] = [
     label: 'Dashboard',
     path: '/dashboard',
     icon: LayoutDashboard,
-    section: 'Menu',
+    section: 'Overview',
     roles: ['superadmin'],
   },
   {
@@ -76,7 +77,7 @@ const menuItems: MenuItem[] = [
     label: 'Departments',
     path: '/departments',
     icon: Building2,
-    section: 'Menu',
+    section: 'Management',
     roles: ['hr', 'admin'],
   },
 
@@ -84,7 +85,7 @@ const menuItems: MenuItem[] = [
     label: 'Setup Approval',
     path: '/departments/approval',
     icon: CheckCircle2,
-    section: 'Menu',
+    section: 'Approvals',
     roles: ['admin'],
   },
 
@@ -93,7 +94,7 @@ const menuItems: MenuItem[] = [
     label: 'Employees',
     path: '/employees',
     icon: Users,
-    section: 'Menu',
+    section: 'Management',
     roles: ['hr', 'admin'],
   },
   {
@@ -107,7 +108,7 @@ const menuItems: MenuItem[] = [
     label: 'Employee Approval',
     path: '/employees/approval',
     icon: UserCheck,
-    section: 'Menu',
+    section: 'Approvals',
     roles: ['admin'],
   },
   // Shift links
@@ -115,7 +116,7 @@ const menuItems: MenuItem[] = [
     label: 'Shifts',
     path: '/shifts',
     icon: Clock,
-    section: 'Menu',
+    section: 'Management',
     roles: ['hr', 'admin'],
   },
   {
@@ -129,14 +130,14 @@ const menuItems: MenuItem[] = [
     label: 'Shift Approval',
     path: '/shifts/approval',
     icon: CheckCircle2,
-    section: 'Menu',
+    section: 'Approvals',
     roles: ['admin'],
   },
   {
     label: 'Assignment Approval',
     path: '/shifts/assignments/approval',
     icon: UserCheck,
-    section: 'Menu',
+    section: 'Approvals',
     roles: ['admin'],
   },
 
@@ -145,14 +146,28 @@ const menuItems: MenuItem[] = [
     label: 'Holidays',
     path: '/holidays',
     icon: CalendarDays,
-    section: 'Menu',
+    section: 'Management',
     roles: ['hr', 'admin'],
   },
   {
     label: 'Holiday Approval',
     path: '/holidays/approval',
     icon: CheckCircle2,
-    section: 'Menu',
+    section: 'Approvals',
+    roles: ['admin'],
+  },
+  {
+    label: 'Guests',
+    path: '/guests',
+    icon: Users,
+    section: 'Management',
+    roles: ['employee'],
+  },
+  {
+    label: 'Guest Approvals',
+    path: '/guests/approval',
+    icon: UserCheck,
+    section: 'Approvals',
     roles: ['admin'],
   },
 
@@ -161,14 +176,14 @@ const menuItems: MenuItem[] = [
     label: 'Access Points',
     path: '/tech-admin/access-points',
     icon: ShieldCheck,
-    section: 'Menu',
+    section: 'Management',
     roles: ['techadmin'],
   },
   {
     label: 'Camera Pairing',
     path: '/tech-admin/camera-pairing',
     icon: Camera,
-    section: 'Menu',
+    section: 'Management',
     roles: ['techadmin'],
   },
 
@@ -176,30 +191,37 @@ const menuItems: MenuItem[] = [
     label: 'Department Routes',
     path: '/tech-admin/department-routes',
     icon: Route,
-    section: 'Menu',
+    section: 'Management',
     roles: ['techadmin'],
   },
   {
     label: 'Route Approval',
     path: '/routes/approval',
     icon: Route,
-    section: 'Menu',
+    section: 'Approvals',
     roles: ['admin'],
   },
 
   {
-    label: 'Assign Access Points',
-    path: '/tech-admin/access-point-assignments',
-    icon: UserCheck,
-    section: 'Menu',
+    label: 'Individual Access',
+    path: '/tech-admin/individual-access',
+    icon: ShieldCheck,
+    section: 'Management',
     roles: ['techadmin'],
   },
   {
     label: 'Access Routes Overview',
     path: '/access-routes/overview',
     icon: Users,
-    section: 'Menu',
-    roles: ['admin', 'techadmin', 'hr'],
+    section: 'Management',
+    roles: ['admin', 'techadmin'],
+  },
+  {
+    label: 'Attendance',
+    path: '/attendance',
+    icon: ClipboardCheck,
+    section: 'Management',
+    roles: ['admin', 'hr', 'employee'],
   },
 
 ]
@@ -217,10 +239,15 @@ export default function Sidebar({
 }: SidebarProps) {
   const role = getStoredRole()
   const visibleItems = menuItems.filter((item) => item.roles.includes(role))
-  const menuSection = visibleItems.filter((item) => item.section === 'Menu')
-  const actionSection = visibleItems.filter(
-    (item) => item.section === 'Create New'
-  )
+  const sections: Array<{
+    name: 'Overview' | 'Management' | 'Approvals' | 'Create New'
+    label: string
+  }> = [
+    { name: 'Create New', label: 'Create New' },
+    { name: 'Overview', label: 'Overview' },
+    { name: 'Management', label: 'Management' },
+    { name: 'Approvals', label: 'Approvals' },
+  ]
 
   return (
     <>
@@ -246,46 +273,30 @@ export default function Sidebar({
         </div>
 
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-          {menuSection.length > 0 && (
-            <div className="space-y-1">
-              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">
-                Menu
-              </p>
+          {sections.map(({ name, label }) => {
+            const sectionItems = visibleItems.filter((item) => item.section === name)
+            if (sectionItems.length === 0) return null
 
-              {menuSection.map(({ label, path, icon: Icon }) => (
-                <NavLink
-                  key={path}
-                  to={path}
-                  end
-                  onClick={onCloseMobile}
-                  className={navLinkClass}
-                >
-                  <Icon size={18} />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
-          )}
-
-          {actionSection.length > 0 && (
-            <div className="space-y-1">
-              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">
-                Create New
-              </p>
-
-              {actionSection.map(({ label, path, icon: Icon }) => (
-                <NavLink
-                  key={path}
-                  to={path}
-                  onClick={onCloseMobile}
-                  className={navLinkClass}
-                >
-                  <Icon size={18} />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
-          )}
+            return (
+              <div key={name} className="space-y-1">
+                <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">
+                  {label}
+                </p>
+                {sectionItems.map(({ label: itemLabel, path, icon: Icon }) => (
+                  <NavLink
+                    key={path}
+                    to={path}
+                    end
+                    onClick={onCloseMobile}
+                    className={navLinkClass}
+                  >
+                    <Icon size={18} />
+                    <span>{itemLabel}</span>
+                  </NavLink>
+                ))}
+              </div>
+            )
+          })}
         </nav>
       </aside>
     </>

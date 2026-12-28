@@ -22,6 +22,10 @@ import RouteApprovalPage from '../pages/RouteApprovalPage'
 import AccessPointAssignmentsPage from '../pages/AccessPointAssignmentsPage'
 import AccessRoutesOverviewPage from '../pages/AccessRoutesOverviewPage'
 import CameraPairingPage from '../pages/CameraPairingPage'
+import GuestManagementPage from '../pages/GuestManagementPage'
+import GuestApprovalPage from '../pages/GuestApprovalPage'
+import IndividualAccessPage from '../pages/IndividualAccessPage'
+import AttendancePage from '../pages/AttendancePage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -121,7 +125,19 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/change-password',
     element: <ChangePasswordPage />,
-    roles: ['superadmin', 'admin', 'hr', 'techadmin'],
+    roles: ['superadmin', 'admin', 'hr', 'techadmin', 'employee'],
+  },
+
+  // Guest Management
+  {
+    path: '/guests',
+    element: <GuestManagementPage />,
+    roles: ['employee'],
+  },
+  {
+    path: '/guests/approval',
+    element: <GuestApprovalPage />,
+    roles: ['admin'],
   },
 
   // Tech Admin routes
@@ -153,9 +169,19 @@ export const mainRoutes: AppRoute[] = [
     roles: ['techadmin'],
   },
   {
+    path: '/tech-admin/individual-access',
+    element: <IndividualAccessPage />,
+    roles: ['techadmin'],
+  },
+  {
     path: '/access-routes/overview',
     element: <AccessRoutesOverviewPage />,
-    roles: ['admin', 'techadmin', 'hr'],
+    roles: ['admin', 'techadmin'],
+  },
+  {
+    path: '/attendance',
+    element: <AttendancePage />,
+    roles: ['admin', 'hr', 'employee'],
   },
 
 ]

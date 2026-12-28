@@ -8,7 +8,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react'
-import { getApiError } from '../services/api'
+import { getApiError, getStoredRole } from '../services/api'
 import {
   getAccessRoutesOverview,
   getPersonAccessRouteDetails,
@@ -40,6 +40,8 @@ function getDisplayName(details: PersonAccessRouteDetails): string {
 }
 
 export default function AccessRoutesOverviewPage() {
+  const role = getStoredRole()
+  const isAuthorized = role === 'admin' || role === 'techadmin'
   const [overview, setOverview] = useState<AccessRoutesOverviewResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -63,6 +65,11 @@ export default function AccessRoutesOverviewPage() {
   }
 
   useEffect(() => {
+    if (!isAuthorized) {
+      setIsLoading(false)
+      return
+    }
+
     let ignore = false
 
     getAccessRoutesOverview()
@@ -81,7 +88,7 @@ export default function AccessRoutesOverviewPage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [isAuthorized])
 
   const handleSelectUser = async (userId: number) => {
     setSelectedUserId(userId)
@@ -137,12 +144,26 @@ export default function AccessRoutesOverviewPage() {
         </button>
       </div>
 
+      {!isAuthorized && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          Only Admin and Tech Admin can view the organization route overview.
+        </div>
+      )}
+
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
           {error}
         </div>
       )}
 
+      {!isAuthorized && (
+        <div className="rounded-xl border border-[#e5e7eb] bg-white p-8 text-center text-xs text-[#6b7280]">
+          This page is not available for your role.
+        </div>
+      )}
+
+      {isAuthorized && (
+        <>
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-[#e5e7eb] bg-white p-4 flex items-center justify-between">
@@ -439,6 +460,8 @@ export default function AccessRoutesOverviewPage() {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   )
 }

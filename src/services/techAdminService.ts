@@ -1,5 +1,44 @@
 import { api } from './api'
 
+// 18L: Individual access management
+export async function getIndividualAccessPeople(): Promise<unknown> {
+  const { data } = await api.get('/tech-admin/individual-access/people/')
+  return data
+}
+
+export async function getIndividualAccessOptions(): Promise<unknown> {
+  const { data } = await api.get('/tech-admin/individual-access/options/')
+  return data
+}
+
+export async function getIndividualAccessAssignments(params?: {
+  user_id?: number | string
+  guest_invitation_id?: number | string
+}): Promise<unknown> {
+  const { data } = await api.get('/tech-admin/individual-access/assignments/', {
+    params,
+  })
+  return data
+}
+
+export type IndividualAccessAssignmentPayload =
+  | { user_id: number; access_point_id: number }
+  | { user_id: number; access_point_ids: number[] }
+  | { user_id: number; route_id: number }
+  | { guest_invitation_id: number; access_point_id: number }
+  | { guest_invitation_id: number; access_point_ids: number[] }
+  | { guest_invitation_id: number; route_id: number }
+
+export async function assignIndividualAccess(
+  payload: IndividualAccessAssignmentPayload,
+): Promise<unknown> {
+  const { data } = await api.post(
+    '/tech-admin/individual-access/assignments/',
+    payload,
+  )
+  return data
+}
+
 export type AccessPointType =
   | 'main_entry'
   | 'main_exit'

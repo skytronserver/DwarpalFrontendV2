@@ -12,11 +12,12 @@ export const api = axios.create({
 //Authentication (Token handling)
 export const AUTH_TOKEN_KEY = 'auth_token'
 export const USER_ROLE_KEY = 'user_role'
-export type UserRole = 'superadmin' | 'admin' | 'hr' | 'techadmin'
+export type UserRole = 'superadmin' | 'admin' | 'hr' | 'techadmin' | 'employee'
 
 export function normalizeRole(rawRole?: string | null): UserRole {
     const value = (rawRole ?? '').toLowerCase().replace(/[\s_-]/g, '')
     if (value === 'superadmin') return 'superadmin'
+    if (value === 'employee') return 'employee'
     if (value === 'hr') return 'hr'
     if (value === 'techadmin') return 'techadmin'
     return 'admin'
@@ -26,6 +27,7 @@ export function getRoleHomePath(role: UserRole): string {
     if (role === 'superadmin') return '/dashboard'
     if (role === 'hr') return '/departments'
     if (role === 'techadmin') return '/tech-admin/access-points'
+    if (role === 'employee') return '/guests'
     return '/hr/create'
 }
 
@@ -34,6 +36,10 @@ export function getStoredRole(): UserRole {
 }
 
 api.interceptors.request.use((config) => {
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+        delete config.headers['Content-Type']
+        delete config.headers['content-type']
+    }
     const token = localStorage.getItem(AUTH_TOKEN_KEY)
     if (token && !config.headers.Authorization) {
         config.headers.Authorization = `Token ${token}`

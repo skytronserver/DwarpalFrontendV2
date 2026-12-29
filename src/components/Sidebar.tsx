@@ -14,6 +14,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  CalendarOff,
 } from 'lucide-react'
 import { getStoredRole, type UserRole } from '../services/api'
 import { DwarpalEmblem } from './DwarpalLogo'
@@ -52,6 +53,13 @@ const menuItems: MenuItem[] = [
     label: 'Create Org Admin',
     path: '/admins/create',
     icon: UserPlus,
+    section: 'Create New',
+    roles: ['superadmin'],
+  },
+  {
+    label: 'Create Super Admin',
+    path: '/super-admin/create',
+    icon: ShieldCheck,
     section: 'Create New',
     roles: ['superadmin'],
   },
@@ -222,6 +230,34 @@ const menuItems: MenuItem[] = [
     icon: ClipboardCheck,
     section: 'Management',
     roles: ['admin', 'hr', 'employee'],
+  },
+  {
+    label: 'Leave Management',
+    path: '/leave-requests',
+    icon: CalendarOff,
+    section: 'Management',
+    roles: ['employee'],
+  },
+  {
+    label: 'Leave Approvals',
+    path: '/leave-approvals',
+    icon: CalendarOff,
+    section: 'Approvals',
+    roles: ['admin'],
+  },
+  {
+    label: 'Department Authorization',
+    path: '/department-authorizations',
+    icon: Building2,
+    section: 'Management',
+    roles: ['hr'],
+  },
+  {
+    label: 'Dept. Authorization Approval',
+    path: '/department-authorizations/approval',
+    icon: Building2,
+    section: 'Approvals',
+    roles: ['admin'],
   },
 
 ]

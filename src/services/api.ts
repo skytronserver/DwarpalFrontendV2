@@ -16,10 +16,16 @@ export type UserRole = 'superadmin' | 'admin' | 'hr' | 'techadmin' | 'employee'
 
 export function normalizeRole(rawRole?: string | null): UserRole {
     const value = (rawRole ?? '').toLowerCase().replace(/[\s_-]/g, '')
-    if (value === 'superadmin') return 'superadmin'
-    if (value === 'employee') return 'employee'
-    if (value === 'hr') return 'hr'
-    if (value === 'techadmin') return 'techadmin'
+    if (value.includes('superadmin')) return 'superadmin'
+    if (value.includes('employee')) return 'employee'
+    if (value === 'hr' || value.includes('humanresource')) return 'hr'
+    if (value.includes('techadmin')) return 'techadmin'
+    if (
+        value === 'admin' ||
+        value.includes('administrator') ||
+        value.includes('organizationadmin') ||
+        value.includes('orgadmin')
+    ) return 'admin'
     return 'admin'
 }
 
@@ -48,7 +54,13 @@ api.interceptors.request.use((config) => {
 })
 
 function extractErrorMessage(val: unknown): string | null {
-    if (typeof val === 'string' && val.trim()) return val.trim()
+    if (typeof val === 'string' && val.trim()) {
+        const message = val.trim()
+        if (/^<!doctype html/i.test(message) || /^<html/i.test(message) || /<body[\s>]/i.test(message)) {
+            return null
+        }
+        return message
+    }
     if (Array.isArray(val) && val.length > 0) {
         for (const item of val) {
             const msg = extractErrorMessage(item)

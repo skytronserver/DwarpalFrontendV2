@@ -26,6 +26,11 @@ import GuestManagementPage from '../pages/GuestManagementPage'
 import GuestApprovalPage from '../pages/GuestApprovalPage'
 import IndividualAccessPage from '../pages/IndividualAccessPage'
 import AttendancePage from '../pages/AttendancePage'
+import LeaveRequestPage from '../pages/LeaveRequestPage'
+import LeaveApprovalPage from '../pages/LeaveApprovalPage'
+import DepartmentAuthorizationPage from '../pages/DepartmentAuthorizationPage'
+import DepartmentAuthorizationApprovalPage from '../pages/DepartmentAuthorizationApprovalPage'
+import CreateSuperAdminPage from '../pages/CreateSuperAdminPage'
 import type { UserRole } from '../services/api'
 
 export interface AppRoute {
@@ -46,6 +51,11 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/admins/create',
     element: <CreateOrgAdminPage />,
+    roles: ['superadmin'],
+  },
+  {
+    path: '/super-admin/create',
+    element: <CreateSuperAdminPage />,
     roles: ['superadmin'],
   },
 
@@ -182,6 +192,26 @@ export const mainRoutes: AppRoute[] = [
     path: '/attendance',
     element: <AttendancePage />,
     roles: ['admin', 'hr', 'employee'],
+  },
+  {
+    path: '/leave-requests',
+    element: <LeaveRequestPage />,
+    roles: ['employee'],
+  },
+  {
+    path: '/leave-approvals',
+    element: <LeaveApprovalPage />,
+    roles: ['admin'],
+  },
+  {
+    path: '/department-authorizations',
+    element: <DepartmentAuthorizationPage />,
+    roles: ['hr'],
+  },
+  {
+    path: '/department-authorizations/approval',
+    element: <DepartmentAuthorizationApprovalPage />,
+    roles: ['admin'],
   },
 
 ]

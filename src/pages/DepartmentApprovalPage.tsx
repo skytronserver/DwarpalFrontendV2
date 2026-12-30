@@ -255,9 +255,6 @@ export default function DepartmentApprovalPage() {
                           departments.map((d, i) => (
                             <li key={d.id ?? d.key ?? i}>
                               <span className="font-semibold">{d.name}</span>{' '}
-                              <span className="font-mono text-[11px] text-[#6b7280]">
-                                ({d.key})
-                              </span>
                             </li>
                           ))
                         )}
@@ -275,9 +272,6 @@ export default function DepartmentApprovalPage() {
                           sections.map((s, i) => (
                             <li key={s.id ?? s.key ?? i}>
                               <span className="font-semibold">{s.name}</span>{' '}
-                              <span className="font-mono text-[11px] text-[#6b7280]">
-                                ({s.key})
-                              </span>
                             </li>
                           ))
                         )}
@@ -295,9 +289,6 @@ export default function DepartmentApprovalPage() {
                           designations.map((g, i) => (
                             <li key={g.id ?? g.key ?? i}>
                               <span className="font-semibold">{g.name}</span>{' '}
-                              <span className="font-mono text-[11px] text-[#6b7280]">
-                                ({g.key})
-                              </span>
                             </li>
                           ))
                         )}

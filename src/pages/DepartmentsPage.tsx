@@ -21,6 +21,15 @@ function updateItemAt<T>(
   return list.map((item, i) => (i === index ? { ...item, [field]: value } : item))
 }
 
+function createKey(name: string, prefix: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  return slug ? `${prefix}_${slug}` : ''
+}
+
 export default function DepartmentsPage() {
   const location = useLocation()
   const routeMessage =
@@ -79,10 +88,10 @@ export default function DepartmentsPage() {
     setSuccessMessage('')
 
     const cleanDepartments = departments
-      .filter((d) => d.key.trim() || d.name.trim() || d.description.trim())
+      .filter((d) => d.name.trim() || d.description.trim())
       .map((d) => ({
         ...(d.id ? { id: d.id } : {}),
-        key: d.key.trim(),
+        key: d.key.trim() || createKey(d.name, 'dept'),
         name: d.name.trim(),
         description: d.description.trim(),
       }))
@@ -90,24 +99,23 @@ export default function DepartmentsPage() {
     const cleanSections = sections
       .filter(
         (s) =>
-          s.key.trim() ||
           s.name.trim() ||
           s.description.trim() ||
           (s.department_key ?? '').trim()
       )
       .map((s) => ({
         ...(s.id ? { id: s.id } : {}),
-        key: s.key.trim(),
+        key: s.key.trim() || createKey(s.name, 'sec'),
         name: s.name.trim(),
         description: s.description.trim(),
         department_key: (s.department_key ?? '').trim(),
       }))
 
     const cleanDesignations = designations
-      .filter((d) => d.key.trim() || d.name.trim() || d.description.trim())
+      .filter((d) => d.name.trim() || d.description.trim())
       .map((d) => ({
         ...(d.id ? { id: d.id } : {}),
-        key: d.key.trim(),
+        key: d.key.trim() || createKey(d.name, 'desig'),
         name: d.name.trim(),
         description: d.description.trim(),
       }))
@@ -122,12 +130,12 @@ export default function DepartmentsPage() {
     }
 
     if (
-      cleanDepartments.some((d) => !d.key || !d.name) ||
-      cleanSections.some((s) => !s.key || !s.name || !s.department_key) ||
-      cleanDesignations.some((d) => !d.key || !d.name)
+      cleanDepartments.some((d) => !d.name) ||
+      cleanSections.some((s) => !s.name || !s.department_key) ||
+      cleanDesignations.some((d) => !d.name)
     ) {
       setError(
-        'Please fill Key and Name for every item (and Department Key for sections).'
+        'Please fill Name for every item and select a Department for sections.'
       )
       return
     }
@@ -155,6 +163,22 @@ export default function DepartmentsPage() {
       setIsSubmitting(false)
     }
   }
+
+  const sectionDepartmentOptions = [
+    ...approvedDepartments.map((department) => ({
+      key: department.key,
+      name: department.name,
+    })),
+    ...departments
+      .filter((department) => department.name.trim())
+      .map((department) => ({
+        key: department.key || createKey(department.name, 'dept'),
+        name: department.name,
+      })),
+  ].filter(
+    (department, index, options) =>
+      options.findIndex((item) => item.key === department.key) === index
+  )
 
   return (
     <div className="w-full p-6">
@@ -338,7 +362,6 @@ export default function DepartmentsPage() {
                   <thead>
                     <tr className="border-b border-[#f1f5f9] text-[10px] font-semibold uppercase tracking-wider text-[#9ca3af]">
                       <th className="px-5 py-3">ID</th>
-                      <th className="px-4 py-3">Key</th>
                       <th className="px-4 py-3">Name</th>
                       {table.showDepartment && (
                         <th className="px-4 py-3">Department</th>
@@ -354,7 +377,7 @@ export default function DepartmentsPage() {
                       <tr>
                         <td
                           colSpan={
-                            (table.showDepartment ? 6 : 5) + (isHr ? 1 : 0)
+                            (table.showDepartment ? 5 : 4) + (isHr ? 1 : 0)
                           }
                           className="px-5 py-8 text-center text-xs text-[#6b7280]"
                         >
@@ -365,7 +388,7 @@ export default function DepartmentsPage() {
                       <tr>
                         <td
                           colSpan={
-                            (table.showDepartment ? 6 : 5) + (isHr ? 1 : 0)
+                            (table.showDepartment ? 5 : 4) + (isHr ? 1 : 0)
                           }
                           className="px-5 py-8 text-center text-xs text-[#6b7280]"
                         >
@@ -380,9 +403,6 @@ export default function DepartmentsPage() {
                         >
                           <td className="px-5 py-3 text-xs font-semibold text-[#6b7280]">
                             #{row.id}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-[#374151]">
-                            {row.key}
                           </td>
                           <td className="px-4 py-3 text-xs font-semibold text-[#111827]">
                             {row.name}
@@ -447,18 +467,8 @@ export default function DepartmentsPage() {
               {departments.map((dept, index) => (
                 <div
                   key={index}
-                  className="grid grid-cols-1 gap-3 rounded-lg border border-[#f1f5f9] bg-[#f8fafc] p-3 md:grid-cols-[1fr_1.2fr_1.8fr_auto]"
+                  className="grid grid-cols-1 gap-3 rounded-lg border border-[#f1f5f9] bg-[#f8fafc] p-3 md:grid-cols-[1fr_1.8fr_auto]"
                 >
-                  <input
-                    placeholder="Key (e.g. dept_eng)"
-                    value={dept.key}
-                    onChange={(e) =>
-                      setDepartments((prev) =>
-                        updateItemAt(prev, index, 'key', e.target.value)
-                      )
-                    }
-                    className="rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-xs outline-none focus:border-[#058c59]"
-                  />
                   <input
                     placeholder="Name (e.g. Engineering)"
                     value={dept.name}
@@ -521,20 +531,9 @@ export default function DepartmentsPage() {
                 {sections.map((sec, index) => (
                   <div
                     key={index}
-                    className="grid grid-cols-1 gap-3 rounded-lg border border-[#f1f5f9] bg-[#f8fafc] p-3 md:grid-cols-[1fr_1fr_1fr_1.4fr_auto]"
+                    className="grid grid-cols-1 gap-3 rounded-lg border border-[#f1f5f9] bg-[#f8fafc] p-3 md:grid-cols-[1fr_1.2fr_1.4fr_auto]"
                   >
-                    <input
-                      placeholder="Key (e.g. sec_backend)"
-                      value={sec.key}
-                      onChange={(e) =>
-                        setSections((prev) =>
-                          updateItemAt(prev, index, 'key', e.target.value)
-                        )
-                      }
-                      className="rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-xs outline-none focus:border-[#058c59]"
-                    />
-                    <input
-                      placeholder="Department Key (e.g. dept_eng)"
+                    <select
                       value={sec.department_key ?? ''}
                       onChange={(e) =>
                         setSections((prev) =>
@@ -547,7 +546,14 @@ export default function DepartmentsPage() {
                         )
                       }
                       className="rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-xs outline-none focus:border-[#058c59]"
-                    />
+                    >
+                      <option value="">Select Department</option>
+                      {sectionDepartmentOptions.map((department) => (
+                        <option key={department.key} value={department.key}>
+                          {department.name}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       placeholder="Name (e.g. Backend Team)"
                       value={sec.name}
@@ -614,18 +620,8 @@ export default function DepartmentsPage() {
                 {designations.map((desig, index) => (
                   <div
                     key={index}
-                    className="grid grid-cols-1 gap-3 rounded-lg border border-[#f1f5f9] bg-[#f8fafc] p-3 md:grid-cols-[1fr_1.2fr_1.8fr_auto]"
+                    className="grid grid-cols-1 gap-3 rounded-lg border border-[#f1f5f9] bg-[#f8fafc] p-3 md:grid-cols-[1.2fr_1.8fr_auto]"
                   >
-                    <input
-                      placeholder="Key (e.g. desig_swe)"
-                      value={desig.key}
-                      onChange={(e) =>
-                        setDesignations((prev) =>
-                          updateItemAt(prev, index, 'key', e.target.value)
-                        )
-                      }
-                      className="rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-xs outline-none focus:border-[#058c59]"
-                    />
                     <input
                       placeholder="Name (e.g. Software Engineer)"
                       value={desig.name}

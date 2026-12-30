@@ -40,7 +40,7 @@ export function DwarpalBrandPanel() {
   return (
     <div className="dwarpal-grid-bg relative flex flex-col items-center justify-center px-8 py-12 md:py-16 text-center select-none overflow-hidden">
       <img
-        src="/tech-bg..gif"
+        src="/tech-bg.gif"
         alt=""
         aria-hidden="true"
         className="absolute inset-0 h-full w-full object-cover opacity-55 mix-blend-screen pointer-events-none"

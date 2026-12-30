@@ -1,15 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Frown } from 'lucide-react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { DwarpalEmblem } from '../components/DwarpalLogo'
 import { getApiError } from '../services/api'
 import {
-  buildCameraVerificationPath,
-  getOrCreateCameraDeviceId,
   getStoredCameraPairing,
   normalizeCameraDirection,
-  pairCamera,
-  parseCameraPairingResponse,
   saveCameraPairing,
   type StoredCameraPairing,
 } from '../services/cameraPairingService'
@@ -36,20 +32,12 @@ function readInitialStoredPairing(): {
 }
 
 export default function CameraVerificationPage() {
-  const navigate = useNavigate()
-  const { cameraToken, pairingCode } = useParams<{
+  const { cameraToken } = useParams<{
     cameraToken?: string
-    pairingCode?: string
   }>()
   const [searchParams] = useSearchParams()
-  const pairingCodeFromUrl =
-    searchParams.get('pairing_code') ||
-    pairingCode ||
-    (cameraToken?.startsWith('DP-') ? cameraToken : null)
   const directCameraToken =
-    !pairingCodeFromUrl
-      ? cameraToken || searchParams.get('camera_token') || searchParams.get('token')
-      : null
+    cameraToken || searchParams.get('camera_token') || searchParams.get('token')
   const deviceName = searchParams.get('device_name') || 'Camera'
   const urlDirection = normalizeCameraDirection(searchParams.get('direction'))
   const accessPointIdParam =
@@ -63,18 +51,13 @@ export default function CameraVerificationPage() {
       : undefined
   const hasDirectUrlPairing = Boolean(directCameraToken && accessPointId)
   const [initialStored] = useState(() =>
-    pairingCodeFromUrl || hasDirectUrlPairing
+    hasDirectUrlPairing
       ? { pairing: null, error: '' }
       : readInitialStoredPairing()
   )
-  const [pairedCamera, setPairedCamera] =
+  const [pairedCamera] =
     useState<StoredCameraPairing | null>(initialStored.pairing)
-  const [pairingStatusError, setPairingStatusError] = useState(
-    initialStored.error
-  )
-  const [isPairing, setIsPairing] = useState(false)
-  const pairingAttemptRef = useRef(false)
-  const deviceIdRef = useRef(getOrCreateCameraDeviceId())
+  const [pairingStatusError] = useState(initialStored.error)
   const cameraTokenFromUrl = hasDirectUrlPairing
     ? directCameraToken
     : pairedCamera?.camera_access_token
@@ -107,38 +90,6 @@ export default function CameraVerificationPage() {
       direction: urlDirection,
     })
   }, [accessPointId, deviceName, directCameraToken, hasDirectUrlPairing, urlDirection])
-
-  useEffect(() => {
-    if (!pairingCodeFromUrl || pairingAttemptRef.current) return
-    pairingAttemptRef.current = true
-    setPairingStatusError('')
-    setIsPairing(true)
-
-    pairCamera({
-      pairing_code: pairingCodeFromUrl,
-      direction: urlDirection,
-      device_id: deviceIdRef.current,
-      device_name: deviceName,
-    })
-      .then((response) => {
-        const pairing = parseCameraPairingResponse(
-          response,
-          deviceName,
-          urlDirection
-        )
-        saveCameraPairing(pairing)
-        setPairedCamera(pairing)
-        navigate(buildCameraVerificationPath(pairing), { replace: true })
-      })
-      .catch((err) => {
-        const apiError = getApiError(err, '')
-        setPairingStatusError(
-          apiError ||
-            (err instanceof Error ? err.message : 'Camera pairing failed.')
-        )
-      })
-      .finally(() => setIsPairing(false))
-  }, [deviceName, navigate, pairingCodeFromUrl, urlDirection])
 
   useEffect(() => {
     if (!cameraPaired) return
@@ -253,11 +204,7 @@ export default function CameraVerificationPage() {
       </header>
 
       <section className="relative z-10 mt-12 flex w-full max-w-md flex-1 flex-col items-center">
-        {isPairing && !cameraPaired ? (
-          <div className="mt-20 rounded-2xl border border-white/10 bg-[#023622]/75 px-6 py-7 text-center shadow-lg backdrop-blur-sm">
-            <h1 className="text-xl font-bold">Pairing camera...</h1>
-          </div>
-        ) : pairingStatusError ? (
+        {pairingStatusError ? (
           <div className="mt-20 rounded-2xl border border-white/10 bg-[#023622]/75 px-6 py-7 text-center shadow-lg backdrop-blur-sm">
             <h1 className="text-xl font-bold">Camera pairing failed</h1>
             <p role="alert" className="mt-4 text-sm text-red-200">

@@ -21,10 +21,6 @@ function App() {
         path="/camera-verification/:cameraToken"
         element={<CameraVerificationPage />}
       />
-      <Route
-        path="/camera-pair/:pairingCode"
-        element={<CameraVerificationPage />}
-      />
 
       {/* Protected Dashboard Layout */}
       <Route

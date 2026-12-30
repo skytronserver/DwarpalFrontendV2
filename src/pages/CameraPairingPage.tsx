@@ -1,46 +1,58 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Camera, Copy, ExternalLink, RefreshCw, Unlink, X } from 'lucide-react'
+import { Camera, Copy, ExternalLink, Link2, Unlink } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import CameraUnpairModal from '../components/CameraUnpairModal'
 import { getApiError } from '../services/api'
 import {
-  buildCameraVerificationPath,
-  clearStoredCameraPairing,
+  createCameraScannerLink,
+  extractCameraBindingRows,
+  extractUnpairCandidates,
   getCameraPairingStatus,
-  getOrCreateCameraDeviceId,
-  pairCamera,
-  parseCameraPairingResponse,
-  regenerateCameraPairingCode,
+  getStoredCameraPairing,
+  parseScannerLinkResponse,
   saveCameraPairing,
-  unpairCamera,
   type CameraDirection,
   type CameraPairingStatusResponse,
-  type RegenerateCameraPairingCodeResponse,
+  type CreatedScannerLinkResult,
+  type ScannerPointType,
   type StoredCameraPairing,
+  type UnpairCandidate,
 } from '../services/cameraPairingService'
 import {
   getAccessPointsDropdown,
   type AccessPointDropdownItem,
 } from '../services/techAdminService'
 
-type PairingAction = 'status' | 'regenerate' | 'unpair'
+const POINT_TYPE_OPTIONS: Array<{ value: ScannerPointType; label: string }> = [
+  { value: 'other', label: 'Other' },
+  { value: 'main_entry', label: 'Main Entry' },
+  { value: 'main_exit', label: 'Main Exit' },
+  { value: 'stairs_gate', label: 'Stairs Gate' },
+  { value: 'floor_gate', label: 'Floor Gate' },
+  { value: 'department_gate', label: 'Department Gate' },
+]
 
 export default function CameraPairingPage() {
   const [accessPoints, setAccessPoints] = useState<AccessPointDropdownItem[]>([])
   const [selectedAccessPointId, setSelectedAccessPointId] = useState('')
   const [isLoadingAccessPoints, setIsLoadingAccessPoints] = useState(true)
-  const [activeAction, setActiveAction] = useState<PairingAction | null>(null)
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false)
+  const [isOpeningUnpair, setIsOpeningUnpair] = useState(false)
   const [pairingStatus, setPairingStatus] =
     useState<CameraPairingStatusResponse | null>(null)
-  const [generatedCode, setGeneratedCode] =
-    useState<RegenerateCameraPairingCodeResponse | null>(null)
-  const [isPairDialogOpen, setIsPairDialogOpen] = useState(false)
-  const [deviceName, setDeviceName] = useState('')
-  const [pairingCodeInput, setPairingCodeInput] = useState('')
+
+  const [name, setName] = useState('')
   const [direction, setDirection] = useState<CameraDirection>('ENTRY')
-  const [pairedResult, setPairedResult] = useState<StoredCameraPairing | null>(
-    null
-  )
+  const [pointType, setPointType] = useState<string>('other')
+  const [description, setDescription] = useState('')
   const [isPairing, setIsPairing] = useState(false)
+  const [createdLink, setCreatedLink] =
+    useState<CreatedScannerLinkResult | null>(null)
+
+  const [isUnpairDialogOpen, setIsUnpairDialogOpen] = useState(false)
+  const [unpairCandidates, setUnpairCandidates] = useState<UnpairCandidate[]>(
+    []
+  )
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -53,6 +65,7 @@ export default function CameraPairingPage() {
         setAccessPoints(items)
         if (items.length > 0) {
           setSelectedAccessPointId(String(items[0].id))
+          setName(items[0].name)
         }
       })
       .catch((err: unknown) => {
@@ -69,7 +82,7 @@ export default function CameraPairingPage() {
     }
   }, [])
 
-  const runAction = async (action: PairingAction) => {
+  const handleCheckStatus = async () => {
     const accessPointId = Number(selectedAccessPointId)
     if (!Number.isInteger(accessPointId) || accessPointId <= 0) {
       setError('Select an access point first.')
@@ -79,73 +92,92 @@ export default function CameraPairingPage() {
     setError('')
     setNotice('')
     setPairingStatus(null)
-    setGeneratedCode(null)
-    setPairedResult(null)
-    setActiveAction(action)
+    setIsCheckingStatus(true)
 
     try {
-      if (action === 'status') {
-        setPairingStatus(await getCameraPairingStatus(accessPointId))
-      } else if (action === 'regenerate') {
-        const code = await regenerateCameraPairingCode(accessPointId)
-        setGeneratedCode(code)
-        setPairingCodeInput(code.pairing_code)
-        setDirection('ENTRY')
-        const accessPoint = accessPoints.find((item) => item.id === accessPointId)
-        setDeviceName(accessPoint ? `${accessPoint.name} Camera` : 'Camera')
-        setIsPairDialogOpen(true)
-      } else {
-        await unpairCamera(accessPointId)
-        clearStoredCameraPairing(accessPointId)
-        setNotice('Camera unpaired. Check status to confirm.')
-      }
+      setPairingStatus(await getCameraPairingStatus(accessPointId))
     } catch (err) {
-      setError(getApiError(err, `Camera ${action} request failed.`))
+      setError(getApiError(err, 'Camera status request failed.'))
     } finally {
-      setActiveAction(null)
+      setIsCheckingStatus(false)
     }
   }
 
-  const handlePairCamera = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!generatedCode) return
-
+  const handleOpenUnpair = async () => {
     const accessPointId = Number(selectedAccessPointId)
-    const deviceId = getOrCreateCameraDeviceId()
+    if (!Number.isInteger(accessPointId) || accessPointId <= 0) {
+      setError('Select an access point first.')
+      return
+    }
+
     setError('')
+    setNotice('')
+    setIsOpeningUnpair(true)
+
+    let statusResponse: CameraPairingStatusResponse | null
+    try {
+      statusResponse = await getCameraPairingStatus(accessPointId)
+      setPairingStatus(statusResponse)
+    } catch {
+      statusResponse = null
+    } finally {
+      setIsOpeningUnpair(false)
+    }
+
+    let stored: StoredCameraPairing | null = null
+    try {
+      const existing = getStoredCameraPairing()
+      if (existing && existing.access_point_id === accessPointId) {
+        stored = existing
+      }
+    } catch {
+      stored = null
+    }
+
+    setUnpairCandidates(extractUnpairCandidates(statusResponse, stored))
+    setIsUnpairDialogOpen(true)
+  }
+
+  const handlePairSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (!selectedAccessPointId) {
+      setError('Select an access point first.')
+      return
+    }
+
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setError('Name is required.')
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setCreatedLink(null)
     setIsPairing(true)
 
     try {
-      const response = await pairCamera({
-        pairing_code: pairingCodeInput.trim(),
+      const response = await createCameraScannerLink({
+        name: trimmedName,
         direction,
-        device_id: deviceId,
-        device_name: deviceName.trim(),
+        point_type: pointType.trim() || 'other',
+        description: description.trim(),
       })
-      const pairing = parseCameraPairingResponse(
+
+      const parsed = parseScannerLinkResponse(
         response,
-        deviceName.trim(),
-        direction
+        trimmedName,
+        direction,
+        Number(selectedAccessPointId)
       )
-      if (pairing.access_point_id !== accessPointId) {
-        throw new Error(
-          'The pairing response access point does not match the selected access point.'
-        )
+
+      if (parsed.pairing) {
+        saveCameraPairing(parsed.pairing)
       }
 
-      saveCameraPairing(pairing)
-      setPairedResult(pairing)
-      setPairingStatus({
-        access_point_id: pairing.access_point_id,
-        paired: true,
-        device_name: pairing.device_name,
-        expires_at: '',
-      })
-      setGeneratedCode(null)
-      setIsPairDialogOpen(false)
-      setNotice(
-        'Camera paired and saved in this browser. Open or copy the verification link below to start scanning.'
-      )
+      setCreatedLink(parsed)
+      setNotice('Camera paired and scanner URL generated.')
     } catch (err) {
       const apiError = getApiError(err, '')
       setError(
@@ -157,36 +189,18 @@ export default function CameraPairingPage() {
     }
   }
 
-  const handleCopyCode = async () => {
-    if (!generatedCode) return
+  const handleCopyUrl = async () => {
+    if (!createdLink) return
 
     try {
-      await navigator.clipboard.writeText(generatedCode.pairing_code)
-      setNotice('Pairing code copied.')
+      await navigator.clipboard.writeText(createdLink.generatedUrl)
+      setNotice('Scanner URL copied.')
     } catch {
-      setError('Could not copy the pairing code. Select and copy it manually.')
+      setError('Could not copy the URL. Select and copy it manually.')
     }
   }
 
-  const handleCopyVerificationUrl = async () => {
-    if (!pairedResult) return
-
-    const fullUrl = `${window.location.origin}${buildCameraVerificationPath(pairedResult)}`
-    try {
-      await navigator.clipboard.writeText(fullUrl)
-      setNotice('Camera verification link copied.')
-    } catch {
-      setError(
-        'Could not copy the camera verification link. Copy it manually.'
-      )
-    }
-  }
-
-  const handleUnpair = () => {
-    if (window.confirm('Unpair the camera from this access point?')) {
-      void runAction('unpair')
-    }
-  }
+  const isBusy = isCheckingStatus || isOpeningUnpair || isPairing
 
   return (
     <div className="w-full space-y-6 p-6">
@@ -195,7 +209,8 @@ export default function CameraPairingPage() {
           Camera Pairing
         </h1>
         <p className="mt-1 text-xs text-[#6b7280]">
-          Generate pairing codes and manage cameras assigned to access points.
+          Select an access point, enter scanner details, and generate a camera
+          pairing URL.
         </p>
       </div>
 
@@ -215,84 +230,212 @@ export default function CameraPairingPage() {
           </div>
           <div>
             <h2 className="text-sm font-bold text-[#111827]">
-              Manage an Access Point Camera
+              Pair an Access Point Camera
             </h2>
             <p className="text-[11px] text-[#6b7280]">
-              Select the physical location this camera will serve.
+              Select the physical access point and configure the scanner link.
             </p>
           </div>
         </div>
 
-        <label
-          htmlFor="camera-access-point"
-          className="mb-1 block text-xs font-medium text-[#374151]"
-        >
-          Access Point
-        </label>
-        <select
-          id="camera-access-point"
-          value={selectedAccessPointId}
-          onChange={(event) => {
-            setSelectedAccessPointId(event.target.value)
-            setPairingStatus(null)
-            setGeneratedCode(null)
-            setPairedResult(null)
-            setError('')
-            setNotice('')
-          }}
-          disabled={isLoadingAccessPoints || accessPoints.length === 0}
-          className="w-full rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59] disabled:bg-slate-50"
-        >
-          <option value="">
-            {isLoadingAccessPoints
-              ? 'Loading access points...'
-              : accessPoints.length === 0
-                ? 'No access points available'
-                : 'Select an access point'}
-          </option>
-          {accessPoints.map((accessPoint) => (
-            <option key={accessPoint.id} value={accessPoint.id}>
-              #{accessPoint.id} — {accessPoint.name}
-            </option>
-          ))}
-        </select>
+        <form onSubmit={handlePairSubmit} className="space-y-4">
+          <div>
+            <label
+              htmlFor="camera-access-point"
+              className="mb-1 block text-xs font-medium text-[#374151]"
+            >
+              Access Point
+            </label>
+            <select
+              id="camera-access-point"
+              value={selectedAccessPointId}
+              onChange={(event) => {
+                const nextId = event.target.value
+                setSelectedAccessPointId(nextId)
+                const matched = accessPoints.find(
+                  (item) => String(item.id) === nextId
+                )
+                if (matched) {
+                  setName(matched.name)
+                }
+                setPairingStatus(null)
+                setCreatedLink(null)
+                setError('')
+                setNotice('')
+              }}
+              disabled={isLoadingAccessPoints || accessPoints.length === 0}
+              className="w-full rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59] disabled:bg-slate-50"
+            >
+              <option value="">
+                {isLoadingAccessPoints
+                  ? 'Loading access points...'
+                  : accessPoints.length === 0
+                    ? 'No access points available'
+                    : 'Select an access point'}
+              </option>
+              {accessPoints.map((accessPoint) => (
+                <option key={accessPoint.id} value={accessPoint.id}>
+                  #{accessPoint.id} — {accessPoint.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void runAction('status')}
-            disabled={!selectedAccessPointId || activeAction !== null}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#d1d5db] px-3.5 py-2 text-xs font-semibold text-[#374151] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Camera size={15} />
-            {activeAction === 'status' ? 'Loading...' : 'Check Status'}
-          </button>
-          <button
-            type="button"
-            onClick={() => void runAction('regenerate')}
-            disabled={!selectedAccessPointId || activeAction !== null}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#058c59] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#04784c] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <RefreshCw size={15} />
-            {activeAction === 'regenerate'
-              ? 'Generating...'
-              : 'Generate / Regenerate Code'}
-          </button>
-          <button
-            type="button"
-            onClick={handleUnpair}
-            disabled={!selectedAccessPointId || activeAction !== null}
-            className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Unlink size={15} />
-            {activeAction === 'unpair' ? 'Unpairing...' : 'Unpair Camera'}
-          </button>
-        </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="scanner-link-name"
+                className="mb-1 block text-xs font-medium text-[#374151]"
+              >
+                Name *
+              </label>
+              <input
+                id="scanner-link-name"
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+                placeholder="Main Gate"
+                className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="scanner-link-direction"
+                className="mb-1 block text-xs font-medium text-[#374151]"
+              >
+                Direction
+              </label>
+              <select
+                id="scanner-link-direction"
+                value={direction}
+                onChange={(event) =>
+                  setDirection(event.target.value as CameraDirection)
+                }
+                className="w-full rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+              >
+                <option value="ENTRY">ENTRY</option>
+                <option value="EXIT">EXIT</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="scanner-link-point-type"
+              className="mb-1 block text-xs font-medium text-[#374151]"
+            >
+              Point Type
+            </label>
+            <select
+              id="scanner-link-point-type"
+              value={pointType}
+              onChange={(event) => setPointType(event.target.value)}
+              className="w-full rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+            >
+              {POINT_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label} ({option.value})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="scanner-link-description"
+              className="mb-1 block text-xs font-medium text-[#374151]"
+            >
+              Description
+            </label>
+            <textarea
+              id="scanner-link-description"
+              rows={2}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Optional description"
+              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="submit"
+              disabled={!selectedAccessPointId || !name.trim() || isBusy}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#058c59] px-4 py-2 text-xs font-semibold text-white hover:bg-[#04784c] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Link2 size={15} />
+              {isPairing ? 'Pairing...' : 'Pair Camera'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCheckStatus()}
+              disabled={!selectedAccessPointId || isBusy}
+              className="inline-flex items-center gap-2 rounded-lg border border-[#d1d5db] px-3.5 py-2 text-xs font-semibold text-[#374151] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Camera size={15} />
+              {isCheckingStatus ? 'Loading...' : 'Check Status'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenUnpair()}
+              disabled={!selectedAccessPointId || isBusy}
+              className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Unlink size={15} />
+              {isOpeningUnpair ? 'Loading...' : 'Unpair Camera'}
+            </button>
+          </div>
+        </form>
 
         {notice && (
           <p role="status" className="mt-4 text-xs font-medium text-[#055e3c]">
             {notice}
           </p>
+        )}
+
+        {createdLink && (
+          <div className="mt-6 rounded-lg border border-[#b9e8d2] bg-[#f2fbf6] p-4">
+            <h3 className="text-sm font-semibold text-[#111827]">
+              Scanner URL generated
+            </h3>
+            <p className="mt-1 text-xs text-[#4b5563]">
+              Use this link on the camera device to open the scanner.
+            </p>
+            <code className="mt-3 block break-all rounded-md bg-white px-3 py-2 text-[11px] text-[#055e3c]">
+              {createdLink.generatedUrl}
+            </code>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyUrl()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#058c59]/30 bg-white px-3 py-2 text-xs font-semibold text-[#058c59] hover:bg-[#e9f7f0]"
+              >
+                <Copy size={13} />
+                Copy URL
+              </button>
+              {createdLink.openPath ? (
+                <Link
+                  to={createdLink.openPath}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#058c59] px-3 py-2 text-xs font-semibold text-white hover:bg-[#04784c]"
+                >
+                  <ExternalLink size={13} />
+                  Open camera scanner
+                </Link>
+              ) : (
+                <a
+                  href={createdLink.generatedUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#058c59] px-3 py-2 text-xs font-semibold text-white hover:bg-[#04784c]"
+                >
+                  <ExternalLink size={13} />
+                  Open scanner URL
+                </a>
+              )}
+            </div>
+          </div>
         )}
 
         {pairingStatus && (
@@ -319,6 +462,21 @@ export default function CameraPairingPage() {
                 Device: {pairingStatus.device_name}
               </p>
             )}
+            {extractCameraBindingRows(pairingStatus).map((row, idx) => (
+              <p
+                key={`${row.bindingId ?? 'b'}-${row.deviceId ?? idx}`}
+                className="mt-1 text-xs text-[#4b5563]"
+              >
+                {row.deviceId !== undefined ? `Device ID: ${row.deviceId}` : ''}
+                {row.deviceId !== undefined && row.bindingId !== undefined
+                  ? ' · '
+                  : ''}
+                {row.bindingId !== undefined
+                  ? `Binding ID: ${row.bindingId}`
+                  : ''}
+                {row.direction ? ` · ${row.direction}` : ''}
+              </p>
+            ))}
             {pairingStatus.expires_at && (
               <p className="mt-1 text-xs text-[#6b7280]">
                 Code expires: {new Date(pairingStatus.expires_at).toLocaleString()}
@@ -326,192 +484,20 @@ export default function CameraPairingPage() {
             )}
           </div>
         )}
-
-        {pairedResult && (
-          <div className="mt-6 rounded-lg border border-[#b9e8d2] bg-[#f2fbf6] p-4">
-            <h3 className="text-sm font-semibold text-[#111827]">
-              Camera verification link ready
-            </h3>
-            <p className="mt-1 text-xs text-[#4b5563]">
-              Direction: <span className="font-semibold">{pairedResult.direction}</span> · Device:{' '}
-              <span className="font-semibold">{pairedResult.device_name}</span>
-            </p>
-            <code className="mt-3 block break-all rounded-md bg-white px-3 py-2 text-[11px] text-[#055e3c]">
-              {`${window.location.origin}${buildCameraVerificationPath(pairedResult)}`}
-            </code>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void handleCopyVerificationUrl()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#058c59]/30 bg-white px-3 py-2 text-xs font-semibold text-[#058c59] hover:bg-[#e9f7f0]"
-              >
-                <Copy size={13} />
-                Copy verification link
-              </button>
-              <Link
-                to={buildCameraVerificationPath(pairedResult)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#058c59] px-3 py-2 text-xs font-semibold text-white hover:bg-[#04784c]"
-              >
-                <ExternalLink size={13} />
-                Open camera scanner
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {generatedCode && (
-          <div className="mt-6 rounded-lg border border-[#b9e8d2] bg-[#f2fbf6] p-4">
-            <h3 className="text-sm font-semibold text-[#111827]">
-              Pairing code ready
-            </h3>
-            <p className="mt-1 text-xs text-[#4b5563]">
-              Pair this browser as the camera for the selected access point.
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <code className="break-all rounded-md bg-white px-3 py-2 text-sm font-semibold text-[#055e3c]">
-                {generatedCode.pairing_code}
-              </code>
-              <button
-                type="button"
-                onClick={() => void handleCopyCode()}
-                className="rounded-md border border-[#058c59]/30 px-3 py-2 text-xs font-semibold text-[#058c59] hover:bg-white"
-              >
-                Copy code
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsPairDialogOpen(true)}
-                className="rounded-md bg-[#058c59] px-3 py-2 text-xs font-semibold text-white hover:bg-[#04784c]"
-              >
-                Pair camera
-              </button>
-            </div>
-            {generatedCode.qr_payload && (
-              <p className="mt-3 break-all text-[11px] text-[#6b7280]">
-                QR payload: {generatedCode.qr_payload}
-              </p>
-            )}
-            {generatedCode.expires_at && (
-              <p className="mt-2 text-[11px] text-[#6b7280]">
-                Expires: {new Date(generatedCode.expires_at).toLocaleString()}
-              </p>
-            )}
-          </div>
-        )}
       </section>
 
-      {isPairDialogOpen && generatedCode && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isPairing) {
-              setIsPairDialogOpen(false)
-            }
+      {isUnpairDialogOpen && (
+        <CameraUnpairModal
+          accessPointId={Number(selectedAccessPointId)}
+          candidates={unpairCandidates}
+          onClose={() => setIsUnpairDialogOpen(false)}
+          onUnpaired={() => {
+            setCreatedLink(null)
+            setPairingStatus(null)
+            setIsUnpairDialogOpen(false)
+            setNotice('Camera unpaired. Check status to confirm.')
           }}
-        >
-          <form
-            onSubmit={handlePairCamera}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pair-camera-title"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="pair-camera-title"
-                  className="text-lg font-bold text-[#111827]"
-                >
-                  Pair Camera
-                </h2>
-                <p className="mt-1 text-xs text-[#6b7280]">
-                  This browser will be registered as the camera device.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPairDialogOpen(false)}
-                disabled={isPairing}
-                aria-label="Close pairing dialog"
-                className="rounded-md p-1 text-[#6b7280] hover:bg-slate-100 disabled:opacity-50"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <label
-              htmlFor="pair-camera-code"
-              className="mb-1 mt-5 block text-xs font-medium text-[#374151]"
-            >
-              Pairing Code
-            </label>
-            <input
-              id="pair-camera-code"
-              value={pairingCodeInput}
-              onChange={(event) => setPairingCodeInput(event.target.value)}
-              required
-              autoComplete="off"
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
-              placeholder="DP-..."
-            />
-
-            <label
-              htmlFor="pair-camera-direction"
-              className="mb-1 mt-4 block text-xs font-medium text-[#374151]"
-            >
-              Direction
-            </label>
-            <select
-              id="pair-camera-direction"
-              value={direction}
-              onChange={(event) =>
-                setDirection(event.target.value as 'ENTRY' | 'EXIT')
-              }
-              className="w-full rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
-            >
-              <option value="ENTRY">ENTRY</option>
-              <option value="EXIT">EXIT</option>
-            </select>
-
-            <label
-              htmlFor="pair-camera-device-name"
-              className="mb-1 mt-5 block text-xs font-medium text-[#374151]"
-            >
-              Camera Name
-            </label>
-            <input
-              id="pair-camera-device-name"
-              value={deviceName}
-              onChange={(event) => setDeviceName(event.target.value)}
-              required
-              autoComplete="off"
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
-              placeholder="Main Gate Camera"
-            />
-
-            <p className="mt-3 text-[11px] text-[#6b7280]">
-              The camera token is kept only for this browser session. Pair from
-              the device that will run the camera scan.
-            </p>
-            {error && (
-              <p role="alert" className="mt-3 text-xs text-red-600">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={
-                isPairing ||
-                !pairingCodeInput.trim() ||
-                !deviceName.trim()
-              }
-              className="mt-5 w-full rounded-lg bg-[#058c59] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#04784c] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isPairing ? 'Pairing...' : 'Confirm Pairing'}
-            </button>
-          </form>
-        </div>
+        />
       )}
     </div>
   )

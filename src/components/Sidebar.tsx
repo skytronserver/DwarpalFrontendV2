@@ -14,6 +14,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  Video,
   CalendarOff,
 } from 'lucide-react'
 import { getStoredRole, type UserRole } from '../services/api'
@@ -191,6 +192,13 @@ const menuItems: MenuItem[] = [
     label: 'Camera Pairing',
     path: '/tech-admin/camera-pairing',
     icon: Camera,
+    section: 'Management',
+    roles: ['techadmin'],
+  },
+  {
+    label: 'Camera Devices',
+    path: '/tech-admin/camera-devices',
+    icon: Video,
     section: 'Management',
     roles: ['techadmin'],
   },

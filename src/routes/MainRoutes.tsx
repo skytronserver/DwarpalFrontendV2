@@ -21,6 +21,7 @@ import DepartmentRoutesPage from '../pages/DepartmentRoutesPage'
 import RouteApprovalPage from '../pages/RouteApprovalPage'
 import AccessPointAssignmentsPage from '../pages/AccessPointAssignmentsPage'
 import AccessRoutesOverviewPage from '../pages/AccessRoutesOverviewPage'
+import CameraDevicesPage from '../pages/CameraDevicesPage'
 import CameraPairingPage from '../pages/CameraPairingPage'
 import GuestManagementPage from '../pages/GuestManagementPage'
 import GuestApprovalPage from '../pages/GuestApprovalPage'
@@ -159,6 +160,11 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/tech-admin/camera-pairing',
     element: <CameraPairingPage />,
+    roles: ['techadmin'],
+  },
+  {
+    path: '/tech-admin/camera-devices',
+    element: <CameraDevicesPage />,
     roles: ['techadmin'],
   },
 

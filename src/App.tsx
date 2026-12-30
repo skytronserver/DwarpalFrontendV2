@@ -10,7 +10,19 @@ function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route
+        path="/login/:cameraToken"
+        element={<CameraVerificationPage />}
+      />
+      <Route
         path="/camera-verification"
+        element={<CameraVerificationPage />}
+      />
+      <Route
+        path="/camera-verification/:cameraToken"
+        element={<CameraVerificationPage />}
+      />
+      <Route
+        path="/camera-pair/:pairingCode"
         element={<CameraVerificationPage />}
       />
 

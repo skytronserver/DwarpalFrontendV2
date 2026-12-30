@@ -1,7 +1,11 @@
 import { api } from './api'
 
+export type CameraDirection = 'ENTRY' | 'EXIT'
+
 export interface PairCameraRequest {
   pairing_code: string
+  direction: CameraDirection
+  device_id: string
   device_name: string
 }
 
@@ -22,12 +26,34 @@ export interface StoredCameraPairing {
   access_point_id: number
   camera_access_token: string
   device_name: string
+  direction: CameraDirection
 }
 
 export const CAMERA_PAIRING_STORAGE_KEY = 'dwarpal_camera_pairing'
+export const CAMERA_DEVICE_ID_STORAGE_KEY = 'dwarpal_camera_device_id'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function normalizeCameraDirection(value: unknown): CameraDirection {
+  return typeof value === 'string' && value.trim().toUpperCase() === 'EXIT'
+    ? 'EXIT'
+    : 'ENTRY'
+}
+
+export function getOrCreateCameraDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(CAMERA_DEVICE_ID_STORAGE_KEY)
+    if (existing && existing.trim()) {
+      return existing.trim()
+    }
+    const created = crypto.randomUUID()
+    localStorage.setItem(CAMERA_DEVICE_ID_STORAGE_KEY, created)
+    return created
+  } catch {
+    return crypto.randomUUID()
+  }
 }
 
 export async function getCameraPairingStatus(
@@ -60,7 +86,8 @@ export async function pairCamera(
 
 export function parseCameraPairingResponse(
   response: unknown,
-  deviceName: string
+  deviceName: string,
+  fallbackDirection: CameraDirection = 'ENTRY'
 ): StoredCameraPairing {
   if (!isRecord(response)) {
     throw new Error('Pairing response was invalid.')
@@ -79,11 +106,12 @@ export function parseCameraPairingResponse(
 
   return {
     access_point_id: response.access_point_id,
-    camera_access_token: response.camera_access_token,
+    camera_access_token: response.camera_access_token.trim(),
     device_name:
-      typeof response.device_name === 'string'
-        ? response.device_name
+      typeof response.device_name === 'string' && response.device_name.trim()
+        ? response.device_name.trim()
         : deviceName,
+    direction: normalizeCameraDirection(response.direction ?? fallbackDirection),
   }
 }
 
@@ -113,11 +141,39 @@ export function getStoredCameraPairing(): StoredCameraPairing | null {
     access_point_id: parsed.access_point_id,
     camera_access_token: parsed.camera_access_token,
     device_name: parsed.device_name,
+    direction: normalizeCameraDirection(parsed.direction),
   }
 }
 
 export function saveCameraPairing(pairing: StoredCameraPairing): void {
   localStorage.setItem(CAMERA_PAIRING_STORAGE_KEY, JSON.stringify(pairing))
+}
+
+export function clearStoredCameraPairing(accessPointId?: number): void {
+  if (accessPointId === undefined) {
+    localStorage.removeItem(CAMERA_PAIRING_STORAGE_KEY)
+    return
+  }
+
+  try {
+    const existing = getStoredCameraPairing()
+    if (existing && existing.access_point_id === accessPointId) {
+      localStorage.removeItem(CAMERA_PAIRING_STORAGE_KEY)
+    }
+  } catch {
+    localStorage.removeItem(CAMERA_PAIRING_STORAGE_KEY)
+  }
+}
+
+export function buildCameraVerificationPath(
+  pairing: StoredCameraPairing
+): string {
+  const params = new URLSearchParams({
+    access_point_id: String(pairing.access_point_id),
+    direction: pairing.direction,
+    device_name: pairing.device_name,
+  })
+  return `/camera-verification/${encodeURIComponent(pairing.camera_access_token)}?${params.toString()}`
 }
 
 export async function unpairCamera(

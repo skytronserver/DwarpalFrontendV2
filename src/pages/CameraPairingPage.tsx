@@ -1,15 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Camera, RefreshCw, Unlink, X } from 'lucide-react'
+import { Camera, Copy, ExternalLink, RefreshCw, Unlink, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { getApiError } from '../services/api'
 import {
+  buildCameraVerificationPath,
+  clearStoredCameraPairing,
   getCameraPairingStatus,
+  getOrCreateCameraDeviceId,
   pairCamera,
   parseCameraPairingResponse,
   regenerateCameraPairingCode,
   saveCameraPairing,
   unpairCamera,
+  type CameraDirection,
   type CameraPairingStatusResponse,
   type RegenerateCameraPairingCodeResponse,
+  type StoredCameraPairing,
 } from '../services/cameraPairingService'
 import {
   getAccessPointsDropdown,
@@ -29,6 +35,11 @@ export default function CameraPairingPage() {
     useState<RegenerateCameraPairingCodeResponse | null>(null)
   const [isPairDialogOpen, setIsPairDialogOpen] = useState(false)
   const [deviceName, setDeviceName] = useState('')
+  const [pairingCodeInput, setPairingCodeInput] = useState('')
+  const [direction, setDirection] = useState<CameraDirection>('ENTRY')
+  const [pairedResult, setPairedResult] = useState<StoredCameraPairing | null>(
+    null
+  )
   const [isPairing, setIsPairing] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -69,6 +80,7 @@ export default function CameraPairingPage() {
     setNotice('')
     setPairingStatus(null)
     setGeneratedCode(null)
+    setPairedResult(null)
     setActiveAction(action)
 
     try {
@@ -77,11 +89,14 @@ export default function CameraPairingPage() {
       } else if (action === 'regenerate') {
         const code = await regenerateCameraPairingCode(accessPointId)
         setGeneratedCode(code)
+        setPairingCodeInput(code.pairing_code)
+        setDirection('ENTRY')
         const accessPoint = accessPoints.find((item) => item.id === accessPointId)
         setDeviceName(accessPoint ? `${accessPoint.name} Camera` : 'Camera')
         setIsPairDialogOpen(true)
       } else {
         await unpairCamera(accessPointId)
+        clearStoredCameraPairing(accessPointId)
         setNotice('Camera unpaired. Check status to confirm.')
       }
     } catch (err) {
@@ -96,15 +111,22 @@ export default function CameraPairingPage() {
     if (!generatedCode) return
 
     const accessPointId = Number(selectedAccessPointId)
+    const deviceId = getOrCreateCameraDeviceId()
     setError('')
     setIsPairing(true)
 
     try {
       const response = await pairCamera({
-        pairing_code: generatedCode.pairing_code,
+        pairing_code: pairingCodeInput.trim(),
+        direction,
+        device_id: deviceId,
         device_name: deviceName.trim(),
       })
-      const pairing = parseCameraPairingResponse(response, deviceName.trim())
+      const pairing = parseCameraPairingResponse(
+        response,
+        deviceName.trim(),
+        direction
+      )
       if (pairing.access_point_id !== accessPointId) {
         throw new Error(
           'The pairing response access point does not match the selected access point.'
@@ -112,6 +134,7 @@ export default function CameraPairingPage() {
       }
 
       saveCameraPairing(pairing)
+      setPairedResult(pairing)
       setPairingStatus({
         access_point_id: pairing.access_point_id,
         paired: true,
@@ -120,7 +143,9 @@ export default function CameraPairingPage() {
       })
       setGeneratedCode(null)
       setIsPairDialogOpen(false)
-      setNotice('Camera paired. Its access point and token are saved in this browser.')
+      setNotice(
+        'Camera paired and saved in this browser. Open or copy the verification link below to start scanning.'
+      )
     } catch (err) {
       const apiError = getApiError(err, '')
       setError(
@@ -140,6 +165,20 @@ export default function CameraPairingPage() {
       setNotice('Pairing code copied.')
     } catch {
       setError('Could not copy the pairing code. Select and copy it manually.')
+    }
+  }
+
+  const handleCopyVerificationUrl = async () => {
+    if (!pairedResult) return
+
+    const fullUrl = `${window.location.origin}${buildCameraVerificationPath(pairedResult)}`
+    try {
+      await navigator.clipboard.writeText(fullUrl)
+      setNotice('Camera verification link copied.')
+    } catch {
+      setError(
+        'Could not copy the camera verification link. Copy it manually.'
+      )
     }
   }
 
@@ -197,6 +236,7 @@ export default function CameraPairingPage() {
             setSelectedAccessPointId(event.target.value)
             setPairingStatus(null)
             setGeneratedCode(null)
+            setPairedResult(null)
             setError('')
             setNotice('')
           }}
@@ -287,6 +327,38 @@ export default function CameraPairingPage() {
           </div>
         )}
 
+        {pairedResult && (
+          <div className="mt-6 rounded-lg border border-[#b9e8d2] bg-[#f2fbf6] p-4">
+            <h3 className="text-sm font-semibold text-[#111827]">
+              Camera verification link ready
+            </h3>
+            <p className="mt-1 text-xs text-[#4b5563]">
+              Direction: <span className="font-semibold">{pairedResult.direction}</span> · Device:{' '}
+              <span className="font-semibold">{pairedResult.device_name}</span>
+            </p>
+            <code className="mt-3 block break-all rounded-md bg-white px-3 py-2 text-[11px] text-[#055e3c]">
+              {`${window.location.origin}${buildCameraVerificationPath(pairedResult)}`}
+            </code>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyVerificationUrl()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#058c59]/30 bg-white px-3 py-2 text-xs font-semibold text-[#058c59] hover:bg-[#e9f7f0]"
+              >
+                <Copy size={13} />
+                Copy verification link
+              </button>
+              <Link
+                to={buildCameraVerificationPath(pairedResult)}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#058c59] px-3 py-2 text-xs font-semibold text-white hover:bg-[#04784c]"
+              >
+                <ExternalLink size={13} />
+                Open camera scanner
+              </Link>
+            </div>
+          </div>
+        )}
+
         {generatedCode && (
           <div className="mt-6 rounded-lg border border-[#b9e8d2] bg-[#f2fbf6] p-4">
             <h3 className="text-sm font-semibold text-[#111827]">
@@ -367,14 +439,39 @@ export default function CameraPairingPage() {
               </button>
             </div>
 
-            <div className="mt-5 rounded-lg bg-[#f2fbf6] p-3">
-              <p className="text-[11px] font-medium text-[#4b5563]">
-                Pairing code
-              </p>
-              <code className="mt-1 block break-all text-sm font-semibold text-[#055e3c]">
-                {generatedCode.pairing_code}
-              </code>
-            </div>
+            <label
+              htmlFor="pair-camera-code"
+              className="mb-1 mt-5 block text-xs font-medium text-[#374151]"
+            >
+              Pairing Code
+            </label>
+            <input
+              id="pair-camera-code"
+              value={pairingCodeInput}
+              onChange={(event) => setPairingCodeInput(event.target.value)}
+              required
+              autoComplete="off"
+              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+              placeholder="DP-..."
+            />
+
+            <label
+              htmlFor="pair-camera-direction"
+              className="mb-1 mt-4 block text-xs font-medium text-[#374151]"
+            >
+              Direction
+            </label>
+            <select
+              id="pair-camera-direction"
+              value={direction}
+              onChange={(event) =>
+                setDirection(event.target.value as 'ENTRY' | 'EXIT')
+              }
+              className="w-full rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+            >
+              <option value="ENTRY">ENTRY</option>
+              <option value="EXIT">EXIT</option>
+            </select>
 
             <label
               htmlFor="pair-camera-device-name"
@@ -393,8 +490,8 @@ export default function CameraPairingPage() {
             />
 
             <p className="mt-3 text-[11px] text-[#6b7280]">
-              The camera token will be saved in this browser. Pair from the
-              device that will run the camera scan.
+              The camera token is kept only for this browser session. Pair from
+              the device that will run the camera scan.
             </p>
             {error && (
               <p role="alert" className="mt-3 text-xs text-red-600">
@@ -404,7 +501,11 @@ export default function CameraPairingPage() {
 
             <button
               type="submit"
-              disabled={isPairing || !deviceName.trim()}
+              disabled={
+                isPairing ||
+                !pairingCodeInput.trim() ||
+                !deviceName.trim()
+              }
               className="mt-5 w-full rounded-lg bg-[#058c59] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#04784c] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isPairing ? 'Pairing...' : 'Confirm Pairing'}

@@ -6,7 +6,8 @@ import {
   AUTH_TOKEN_KEY,
   USER_ROLE_KEY,
   getApiError,
-  getRoleHomePath,
+  HOME_PATH,
+  clearSession,
   normalizeRole,
 } from '../services/api'
 import {
@@ -131,11 +132,12 @@ export default function LoginPage() {
         (data.user?.is_superuser ? 'superadmin' : 'admin')
 
       const role = normalizeRole(rawRole)
+      clearSession()
       localStorage.setItem(AUTH_TOKEN_KEY, token)
       localStorage.setItem(USER_ROLE_KEY, role)
 
       // Send each user to their default landing page based on role
-      navigate(getRoleHomePath(role), { replace: true })
+      navigate(HOME_PATH, { replace: true })
     } catch (err) {
       setError(getApiError(err, 'Invalid or expired OTP.'))
     } finally {

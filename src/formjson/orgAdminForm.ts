@@ -8,6 +8,7 @@ export const orgAdminInitials = {
   phone_number: '',
   password: '',
   confirm_password: '',
+  profile_image: null as File | null,
 }
 
 export const orgAdminFormFields: Record<string, FormFieldConfig> = {
@@ -62,6 +63,15 @@ export const orgAdminFormFields: Record<string, FormFieldConfig> = {
     validation: Yup.string()
       .oneOf([Yup.ref('password')], 'Passwords do not match')
       .required('Confirm Password is required'),
+  },
+  profile_image: {
+    name: 'profile_image',
+    type: 'file',
+    label: 'Profile Image',
+    accept: 'image/*',
+    allowWebcam: true,
+    fullWidth: true,
+    validation: Yup.mixed().nullable(),
   },
 }
 

@@ -35,7 +35,7 @@ function App() {
             key={route.path}
             path={route.path}
             element={
-              <PrivateRoute allowedRoles={route.roles}>
+              <PrivateRoute key={route.path} allowedRoles={route.roles}>
                 {route.element}
               </PrivateRoute>
             }

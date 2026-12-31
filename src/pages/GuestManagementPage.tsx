@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react'
-import { getApiError } from '../services/api'
+import { StatusBadge, Tabs } from '../components/ui'
+import { getApiError, getStoredRole } from '../services/api'
 import {
   createGuestInvitations,
   getMyGuestInvitations,
@@ -12,6 +13,9 @@ import {
   getAvailableDepartments,
   type AvailableDepartmentItem,
 } from '../services/techAdminService'
+import GuestApprovalPage from './GuestApprovalPage'
+
+type TabKey = 'guests' | 'approvals'
 
 interface GuestDraft {
   full_name: string
@@ -67,7 +71,11 @@ function formatDepartmentList(
   return ''
 }
 
-export default function GuestManagementPage() {
+export default function GuestManagementPage({ initialTab = 'guests' }: { initialTab?: TabKey }) {
+  // Guests invited by an Admin are approved at once. Everyone else needs Admin approval.
+  const isAdmin = getStoredRole() === 'admin'
+  const [tab, setTab] = useState<TabKey>(isAdmin ? initialTab : 'guests')
+  const [pendingCount, setPendingCount] = useState(0)
   const [guests, setGuests] = useState<GuestDraft[]>([createEmptyGuest()])
   const [departments, setDepartments] = useState<AvailableDepartmentItem[]>([])
   const [isLoadingDepartments, setIsLoadingDepartments] = useState(true)
@@ -91,7 +99,7 @@ export default function GuestManagementPage() {
     try {
       const [invitationList, deptList] = await Promise.all([
         getMyGuestInvitations(),
-        getAvailableDepartments(),
+        getAvailableDepartments('guests'),
       ])
       setInvitations(invitationList)
       setDepartments(deptList)
@@ -106,7 +114,7 @@ export default function GuestManagementPage() {
   useEffect(() => {
     let ignore = false
 
-    Promise.all([getMyGuestInvitations(), getAvailableDepartments()])
+    Promise.all([getMyGuestInvitations(), getAvailableDepartments('guests')])
       .then(([invitationList, deptList]) => {
         if (ignore) return
         setInvitations(invitationList)
@@ -203,8 +211,8 @@ export default function GuestManagementPage() {
       setGuests([createEmptyGuest()])
       setSuccess(
         payload.length > 1
-          ? `${payload.length} guest invitations submitted for Admin approval.`
-          : 'Guest invitation submitted for Admin approval.',
+          ? `${payload.length} guest invitations ${isAdmin ? 'created and approved' : 'submitted for Admin approval'}.`
+          : `Guest invitation ${isAdmin ? 'created and approved' : 'submitted for Admin approval'}.`,
       )
       await load()
     } catch (err) {
@@ -231,7 +239,7 @@ export default function GuestManagementPage() {
       })
       setChangeFor(null)
       setChangeReason('')
-      setSuccess('Visit change request submitted for Admin approval.')
+      setSuccess(isAdmin ? 'Visit changed.' : 'Visit change request submitted for Admin approval.')
       await load()
     } catch (err) {
       setError(getApiError(err, 'Failed to submit visit change request.'))
@@ -242,13 +250,15 @@ export default function GuestManagementPage() {
 
   return (
     <div className="w-full space-y-6 p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold">Guest Management</h1>
           <p className="mt-1 text-xs text-[#6b7280]">
             Invite one or multiple guests and track visit requests
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {tab === 'guests' && (
         <button
           type="button"
           onClick={load}
@@ -258,6 +268,18 @@ export default function GuestManagementPage() {
           <RefreshCw className={loading ? 'animate-spin' : ''} size={15} />
           Refresh
         </button>
+          )}
+          {isAdmin && (
+            <Tabs
+              active={tab}
+              onChange={setTab}
+              tabs={[
+                { key: 'guests', label: 'My Guests' },
+                { key: 'approvals', label: `Pending Approvals (${pendingCount})` },
+              ]}
+            />
+          )}
+        </div>
       </div>
 
       {error && (
@@ -271,6 +293,14 @@ export default function GuestManagementPage() {
         </div>
       )}
 
+      {isAdmin && (
+        <div className={tab === 'approvals' ? '' : 'hidden'}>
+          <GuestApprovalPage embedded onCountChange={setPendingCount} />
+        </div>
+      )}
+
+      {tab === 'guests' && (
+        <>
       <form
         onSubmit={submitGuests}
         className="rounded-xl border border-[#e5e7eb] bg-white p-5 space-y-5"
@@ -449,7 +479,7 @@ export default function GuestManagementPage() {
                   </p>
                 ) : departments.length === 0 ? (
                   <p className="text-xs text-[#6b7280]">
-                    No available departments found.
+                    No department has an approved access route yet, so guests cannot be invited.
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -511,8 +541,8 @@ export default function GuestManagementPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold">{item.full_name}</h3>
-                    <p className="text-xs text-[#6b7280]">
-                      {item.phone_number} · {item.status}
+                    <p className="mt-1 flex items-center gap-2 text-xs text-[#6b7280]">
+                      {item.phone_number} <StatusBadge status={item.status} />
                     </p>
                   </div>
                   {item.status === 'APPROVED' && (
@@ -523,7 +553,7 @@ export default function GuestManagementPage() {
                       }
                       className="rounded-lg border border-[#e5e7eb] px-3 py-2 text-xs font-semibold cursor-pointer"
                     >
-                      Request Schedule Change
+                      {isAdmin ? 'Change Schedule' : 'Request Schedule Change'}
                     </button>
                   )}
                 </div>
@@ -641,6 +671,8 @@ export default function GuestManagementPage() {
           })
         )}
       </div>
+        </>
+      )}
     </div>
   )
 }

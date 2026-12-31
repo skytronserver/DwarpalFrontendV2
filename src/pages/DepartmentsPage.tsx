@@ -3,7 +3,7 @@ import { Briefcase, Building2, Layers, Plus, Send, Trash2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { getApiError, getStoredRole } from '../services/api'
 import {
-  getAdminPendingTasks,
+  getPendingSetups,
   getDepartmentsStructure,
   submitDepartmentSetup,
   type DepartmentItem,
@@ -87,7 +87,7 @@ export default function DepartmentsPage({
 
     Promise.all([
       getDepartmentsStructure(),
-      isAdmin ? getAdminPendingTasks().catch(() => []) : Promise.resolve([]),
+      isAdmin ? getPendingSetups().catch(() => []) : Promise.resolve([]),
     ])
       .then(([res, pendingList]) => {
         if (ignore) return
@@ -149,6 +149,21 @@ export default function DepartmentsPage({
         name: d.name.trim(),
         description: d.description.trim(),
       }))
+
+    // A section names its department by key, so its department must be part of the request.
+    // Departments that already exist are sent unchanged.
+    for (const section of cleanSections) {
+      if (cleanDepartments.some((d) => d.key === section.department_key)) continue
+      const existing = approvedDepartments.find((d) => d.key === section.department_key)
+      if (existing) {
+        cleanDepartments.push({
+          id: existing.id,
+          key: existing.key,
+          name: existing.name,
+          description: existing.description ?? '',
+        })
+      }
+    }
 
     if (
       cleanDepartments.length === 0 &&
@@ -725,7 +740,6 @@ export default function DepartmentsPage({
       {/* Tab 3: Admin Pending Setup Approvals */}
       {isAdmin && activeTab === 'approvals' && (
         <DepartmentApprovalPage
-          embedded
           onCountChange={setPendingCount}
           onApproved={(msg) => {
             setSuccessMessage(msg)

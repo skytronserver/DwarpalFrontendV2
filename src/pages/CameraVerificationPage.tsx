@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { DwarpalEmblem } from '../components/DwarpalLogo'
 import { getApiError } from '../services/api'
 import {
+  describeReason,
   pairScannerLink,
   verifyCamera,
   type CameraVerificationResponse,
@@ -233,16 +234,18 @@ export default function CameraVerificationPage() {
             <CheckCircle2 className="mb-3 h-10 w-10 text-[#35d6b0]" />
             <h1 className="text-3xl font-bold">Welcome!</h1>
             <p className="mt-4 text-2xl font-medium">
-              {verification.employee_name}
+              {verification.user_name}
             </p>
           </div>
         ) : verification && !verification.access_granted ? (
           <div className="mt-20 rounded-2xl border border-white/10 bg-[#023622]/75 px-6 py-7 text-center shadow-lg backdrop-blur-sm">
             <Frown className="mx-auto mb-5 h-10 w-10 text-[#ff6b6b]" />
             <h1 className="text-xl font-bold">
-              Sorry! I am unable to recognise you.
+              {verification.face_matched
+                ? `Sorry${verification.user_name ? `, ${verification.user_name}` : ''}! Access denied.`
+                : 'Sorry! I am unable to recognise you.'}
             </h1>
-            <p className="mt-5 text-lg text-white/75">{verification.message}</p>
+            <p className="mt-5 text-lg text-white/75">{describeReason(verification.reason)}</p>
           </div>
         ) : verificationError ? (
           <div className="mt-20 text-center">

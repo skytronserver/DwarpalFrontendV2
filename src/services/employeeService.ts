@@ -87,21 +87,43 @@ export async function getEmployeeById(
     return data
 }
 
-// 9C: HR or Admin updates employee (PUT = full update, PATCH = partial update)
+export interface EmployeeUpdateRequest {
+    id: number
+    employee_id: number
+    employee_name: string
+    employee_code: string
+    changes: { key: string; field: string; before: string | null; after: string | null }[]
+    profile_image: string | null
+    id_verification_file: string | null
+    status: string
+    requested_by: string | null
+    created_at: string
+}
+
+// 9C: Admin edits apply at once. HR edits of approved employees wait for Admin approval.
 export async function updateEmployee(
     employeeId: number,
-    payload: FormData | Record<string, unknown>,
-    method: 'put' | 'patch' = 'put'
-): Promise<EmployeeRecord> {
-    const isFormData = payload instanceof FormData
-    const { data } = await api[method]<EmployeeRecord>(
+    payload: FormData | Record<string, unknown>
+): Promise<{ pendingApproval: boolean }> {
+    const { data, status } = await api.patch<{ pending_approval?: boolean }>(
         `/employees/${employeeId}/update/`,
-        payload,
-        isFormData
-            ? { headers: { 'Content-Type': 'multipart/form-data' } }
-            : undefined
+        payload
     )
-    return data
+    return { pendingApproval: status === 202 || data?.pending_approval === true }
+}
+
+export async function getEmployeeUpdateRequests(): Promise<EmployeeUpdateRequest[]> {
+    const { data } = await api.get<{ results: EmployeeUpdateRequest[] }>(
+        '/employees/update-requests/'
+    )
+    return data.results
+}
+
+export async function reviewEmployeeUpdate(
+    requestId: number,
+    payload: EmployeeApprovalPayload
+): Promise<void> {
+    await api.post(`/employees/update-requests/${requestId}/approval/`, payload)
 }
 
 // 10A: Admin lists employees awaiting approval

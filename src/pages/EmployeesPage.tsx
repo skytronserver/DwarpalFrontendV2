@@ -3,6 +3,7 @@ import { Plus, Search, Users, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { EmployeeAvatar } from '../components/EmployeeAvatar'
 import { ProtectedFileLink } from '../components/ProtectedFileLink'
+import { Tabs } from '../components/ui'
 import { EmployeeForm } from '../components/EmployeeForm'
 import { getApiError, getStoredRole } from '../services/api'
 import {
@@ -14,14 +15,16 @@ import {
 import {
     getEmployeeById,
     getEmployees,
+    getEmployeeUpdateRequests,
     getPendingEmployees,
     softDeleteEmployee,
     type EmployeeRecord,
 } from '../services/employeeService'
 import EmployeeApprovalPage from './EmployeeApprovalPage'
+import { EmployeeEditRequests } from '../components/EmployeeEditRequests'
 
 type ModalMode = 'view' | 'edit' | null
-type TabKey = 'directory' | 'approvals'
+type TabKey = 'directory' | 'approvals' | 'edits'
 
 function getRelationName(
     value: number | string | { id: number; name: string } | null | undefined,
@@ -68,6 +71,7 @@ export default function EmployeesPage({
         initialTab === 'approvals' && isAdmin ? 'approvals' : 'directory'
     )
     const [pendingCount, setPendingCount] = useState(0)
+    const [editCount, setEditCount] = useState(0)
 
     const [employees, setEmployees] = useState<EmployeeRecord[]>([])
     const [departments, setDepartments] = useState<DepartmentItem[]>([])
@@ -119,13 +123,15 @@ export default function EmployeesPage({
             getEmployees(),
             getDepartmentsStructure(),
             isAdmin ? getPendingEmployees().catch(() => []) : Promise.resolve([]),
+            getEmployeeUpdateRequests().catch(() => []),
         ])
-            .then(([empList, structure, pendingList]) => {
+            .then(([empList, structure, pendingList, editList]) => {
                 if (ignore) return
                 setEmployees(empList)
                 setDepartments(structure.departments ?? [])
                 setSections(structure.sections ?? [])
                 setDesignations(structure.designations ?? [])
+                setEditCount(editList.length)
                 if (isAdmin) {
                     setPendingCount(pendingList.length)
                 }
@@ -176,7 +182,7 @@ export default function EmployeesPage({
 
     return (
         <div className="w-full p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
                         Employees
@@ -197,33 +203,29 @@ export default function EmployeesPage({
                     </button>
                 )}
 
-                {isAdmin && (
-                    <div className="inline-flex rounded-lg border border-[#e5e7eb] bg-white p-1">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('directory')}
-                            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'directory'
-                                ? 'bg-[#e9f7f0] text-[#058c59]'
-                                : 'text-[#6b7280] hover:text-[#111827]'
-                                }`}
-                        >
-                            Employees ({employees.length})
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('approvals')}
-                            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'approvals'
-                                ? 'bg-[#e9f7f0] text-[#058c59]'
-                                : 'text-[#6b7280] hover:text-[#111827]'
-                                }`}
-                        >
-                            Pending Approvals ({pendingCount})
-                        </button>
-                    </div>
-                )}
+                <Tabs
+                    active={activeTab}
+                    onChange={setActiveTab}
+                    tabs={[
+                        { key: 'directory', label: `Employees (${employees.length})` },
+                        ...(isAdmin
+                            ? [{ key: 'approvals' as const, label: `New Employees (${pendingCount})` }]
+                            : []),
+                        {
+                            key: 'edits',
+                            label: `${isAdmin ? 'Edit Requests' : 'My Edits Waiting'} (${editCount})`,
+                        },
+                    ]}
+                />
             </div>
 
-            {isAdmin && activeTab === 'approvals' ? (
+            {activeTab === 'edits' ? (
+                <EmployeeEditRequests
+                    canReview={isAdmin}
+                    onCountChange={setEditCount}
+                    onApproved={() => void reloadEmployees()}
+                />
+            ) : isAdmin && activeTab === 'approvals' ? (
                 <EmployeeApprovalPage
                     embedded
                     onCountChange={setPendingCount}
@@ -415,9 +417,13 @@ export default function EmployeesPage({
                                     departments={departments}
                                     sections={sections}
                                     designations={designations}
-                                    onSuccess={async () => {
+                                    onSuccess={async (pendingApproval) => {
                                         await reloadEmployees()
-                                        setMessage('Employee updated successfully.')
+                                        setMessage(
+                                            pendingApproval
+                                                ? 'Your edit was sent to the Admin for approval. The employee changes after it is approved.'
+                                                : 'Employee updated successfully.'
+                                        )
                                         closeModal()
                                     }}
                                     onCancel={closeModal}

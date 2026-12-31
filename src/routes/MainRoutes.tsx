@@ -3,7 +3,9 @@ import CreateHrPage from '../pages/CreateHrPage'
 import CreateOrgAdminPage from '../pages/CreateOrgAdminPage'
 import CreateOrganizationPage from '../pages/CreateOrganizationPage'
 import CreateTechAdminPage from '../pages/CreateTechAdminPage'
-import Dashboard from '../pages/Dashboard'
+import MyProfilePage from '../pages/MyProfilePage'
+import MyRequestsPage from '../pages/MyRequestsPage'
+import RoleDashboard from '../pages/RoleDashboard'
 import DepartmentsPage from '../pages/DepartmentsPage'
 import CreateEmployeePage from '../pages/CreateEmployeePage'
 import EmployeesPage from '../pages/EmployeesPage'
@@ -15,10 +17,8 @@ import AccessPointsPage from '../pages/AccessPointsPage'
 import DepartmentRoutesPage from '../pages/DepartmentRoutesPage'
 import AccessPointAssignmentsPage from '../pages/AccessPointAssignmentsPage'
 import AccessRoutesOverviewPage from '../pages/AccessRoutesOverviewPage'
-import CameraDevicesPage from '../pages/CameraDevicesPage'
 import CameraPairingPage from '../pages/CameraPairingPage'
 import GuestManagementPage from '../pages/GuestManagementPage'
-import GuestApprovalPage from '../pages/GuestApprovalPage'
 import IndividualAccessPage from '../pages/IndividualAccessPage'
 import AttendancePage from '../pages/AttendancePage'
 import LeaveRequestPage from '../pages/LeaveRequestPage'
@@ -26,7 +26,16 @@ import LeaveApprovalPage from '../pages/LeaveApprovalPage'
 import DepartmentAuthorizationPage from '../pages/DepartmentAuthorizationPage'
 import DepartmentAuthorizationApprovalPage from '../pages/DepartmentAuthorizationApprovalPage'
 import CreateSuperAdminPage from '../pages/CreateSuperAdminPage'
-import type { UserRole } from '../services/api'
+import { getStoredRole, type UserRole } from '../services/api'
+
+// HR requests extra departments here; Admin approves them and sees the active ones.
+function DepartmentAuthorizations() {
+  return getStoredRole() === 'admin' ? (
+    <DepartmentAuthorizationApprovalPage />
+  ) : (
+    <DepartmentAuthorizationPage />
+  )
+}
 
 export interface AppRoute {
   path: string
@@ -36,8 +45,19 @@ export interface AppRoute {
 
 // Each route specifies which roles are allowed to open it
 export const mainRoutes: AppRoute[] = [
+  // Everyone
+  {
+    path: '/dashboard',
+    element: <RoleDashboard />,
+    roles: ['superadmin', 'admin', 'hr', 'techadmin', 'employee'],
+  },
+  {
+    path: '/profile',
+    element: <MyProfilePage />,
+    roles: ['superadmin', 'admin', 'hr', 'techadmin', 'employee'],
+  },
+
   // Super Admin routes
-  { path: '/dashboard', element: <Dashboard />, roles: ['superadmin'] },
   {
     path: '/organizations/create',
     element: <CreateOrganizationPage />,
@@ -92,6 +112,13 @@ export const mainRoutes: AppRoute[] = [
     roles: ['admin'],
   },
 
+  {
+    path: '/employees/edits',
+    element: <EmployeesPage initialTab="edits" />,
+    roles: ['admin', 'hr'],
+  },
+  { path: '/my-requests', element: <MyRequestsPage />, roles: ['hr'] },
+
   // Shift Management routes
   {
     path: '/shifts',
@@ -137,11 +164,11 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/guests',
     element: <GuestManagementPage />,
-    roles: ['employee'],
+    roles: ['admin', 'hr', 'techadmin', 'employee'],
   },
   {
     path: '/guests/approval',
-    element: <GuestApprovalPage />,
+    element: <GuestManagementPage initialTab="approvals" />,
     roles: ['admin'],
   },
 
@@ -149,7 +176,12 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/tech-admin/access-points',
     element: <AccessPointsPage />,
-    roles: ['techadmin'],
+    roles: ['techadmin', 'admin'],
+  },
+  {
+    path: '/access-points/approval',
+    element: <AccessPointsPage initialTab="approvals" />,
+    roles: ['admin'],
   },
   {
     path: '/tech-admin/camera-pairing',
@@ -158,7 +190,7 @@ export const mainRoutes: AppRoute[] = [
   },
   {
     path: '/tech-admin/camera-devices',
-    element: <CameraDevicesPage />,
+    element: <CameraPairingPage initialTab="history" />,
     roles: ['techadmin'],
   },
 
@@ -191,7 +223,7 @@ export const mainRoutes: AppRoute[] = [
   {
     path: '/attendance',
     element: <AttendancePage />,
-    roles: ['admin', 'hr', 'employee'],
+    roles: ['admin', 'hr', 'techadmin', 'employee'],
   },
   {
     path: '/leave-requests',
@@ -205,13 +237,8 @@ export const mainRoutes: AppRoute[] = [
   },
   {
     path: '/department-authorizations',
-    element: <DepartmentAuthorizationPage />,
-    roles: ['hr'],
-  },
-  {
-    path: '/department-authorizations/approval',
-    element: <DepartmentAuthorizationApprovalPage />,
-    roles: ['admin'],
+    element: <DepartmentAuthorizations />,
+    roles: ['hr', 'admin'],
   },
 
 ]

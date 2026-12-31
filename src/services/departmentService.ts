@@ -48,70 +48,50 @@ export interface ApprovedStructureResponse {
     designations?: DesignationItem[]
 }
 
-export interface ApprovalPayload {
-    action: 'approve' | 'reject'
-    rejection_reason?: string
+/** One department, section or designation inside a request. Each is decided on its own. */
+export interface SetupItem {
+    ref: string
+    kind: 'department' | 'section' | 'designation'
+    change: 'new' | 'edit' | 'remove'
+    name: string
+    description: string
+    department_name: string | null
+    current: { name?: string; description?: string } | null
+    status: 'pending' | 'approved' | 'rejected' | 'unchanged'
+    rejection_reason: string
 }
 
-export interface PendingTaskItem {
-    id?: number
-    submission_id?: number
-    object_id?: number
-    task_type?: string
-    type?: string
-    title?: string
-    status?: string
-    submitted_by?: string | { name?: string; first_name?: string; last_name?: string; phone_number?: string }
-    submitted_at?: string
-    created_at?: string
-    version_number?: number
-    base_version?: number
-    proposed_configuration?: DepartmentSetupPayload
-    departments?: DepartmentItem[]
-    sections?: SectionItem[]
-    designations?: DesignationItem[]
-    payload?: DepartmentSetupPayload
-    data?: DepartmentSetupPayload
+export interface PendingSetup {
+    submission_id: number
+    submitter: string
+    submitted_at: string | null
+    items: SetupItem[]
 }
 
-function extractTaskList(raw: unknown): PendingTaskItem[] {
-    if (Array.isArray(raw)) return raw as PendingTaskItem[]
-    if (!raw || typeof raw !== 'object') return []
-
-    const obj = raw as Record<string, unknown>
-
-    const pendingTasks = obj.pending_tasks
-    if (pendingTasks && typeof pendingTasks === 'object' && !Array.isArray(pendingTasks)) {
-        const nested = (pendingTasks as Record<string, unknown>).department_setups
-        if (Array.isArray(nested)) {
-            return nested as PendingTaskItem[]
+export async function getPendingSetups(): Promise<PendingSetup[]> {
+    const { data } = await api.get<{ results: Record<string, unknown>[] }>(
+        '/admin/pending-tasks/department_setups/'
+    )
+    return data.results.map((row) => {
+        const by = row.submitted_by
+        const person = by && typeof by === 'object' ? (by as Record<string, string>) : null
+        return {
+            submission_id: Number(row.submission_id ?? row.id),
+            submitter: person
+                ? person.name || `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim()
+                : String(by ?? ''),
+            submitted_at: (row.submitted_at as string | null) ?? null,
+            items: (row.items as SetupItem[]) ?? [],
         }
-    }
-
-    const candidateKeys = [
-        'department_setups',
-        'results',
-        'tasks',
-        'pending_tasks',
-        'submissions',
-        'data',
-    ]
-    for (const key of candidateKeys) {
-        if (Array.isArray(obj[key])) {
-            return obj[key] as PendingTaskItem[]
-        }
-    }
-
-    if ('submission_id' in obj || 'id' in obj) {
-        return [obj as PendingTaskItem]
-    }
-    return []
+    })
 }
 
-// Fetch pending department setups for Admin approval
-export async function getAdminPendingTasks(): Promise<PendingTaskItem[]> {
-    const { data } = await api.get<unknown>('/admin/pending-tasks/department_setups/')
-    return extractTaskList(data)
+/** Leave `items` out to decide everything that is still undecided. */
+export async function reviewSetupItems(
+    submissionId: number,
+    payload: { items?: string[]; action: 'approve' | 'reject'; rejection_reason?: string }
+): Promise<void> {
+    await api.post(`/departments/setup/${submissionId}/items/review/`, payload)
 }
 
 // 8A & 8B: HR submits new setup or updates existing records (include id to update)
@@ -125,20 +105,24 @@ export async function submitDepartmentSetup(
     return data
 }
 
-// 8C: Admin approves or rejects a pending submission by submission_id
-export async function reviewDepartmentSetup(
-    submissionId: number | string,
-    payload: ApprovalPayload
-): Promise<unknown> {
-    const { data } = await api.post(
-        `/departments/setup/${submissionId}/approval/`,
-        payload
-    )
-    return data
-}
-
 // 8D: HR or Admin retrieves active approved departments, sections, and designations
 export async function getDepartmentsStructure(): Promise<ApprovedStructureResponse> {
     const { data } = await api.get<ApprovedStructureResponse>('/departments/')
-    return data
+    // Saved rows have no key, but a request links its sections to departments by key.
+    return {
+        departments: (data.departments ?? []).map((item) => ({
+            ...item,
+            key: item.key || `dept-${item.id}`,
+        })),
+        sections: (data.sections ?? []).map((item) => ({
+            ...item,
+            key: item.key || `sec-${item.id}`,
+            department_key:
+                item.department_key || (item.department ? `dept-${item.department.id}` : undefined),
+        })),
+        designations: (data.designations ?? []).map((item) => ({
+            ...item,
+            key: item.key || `desig-${item.id}`,
+        })),
+    }
 }

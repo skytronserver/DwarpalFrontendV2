@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, Plus, Route, Send, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, RefreshCw, Route, Send, Trash2 } from 'lucide-react'
+import { StatusBadge, plainButton } from '../components/ui'
 import { getApiError } from '../services/api'
 import {
     createDepartmentRoute,
     getAccessPointsDropdown,
     getAvailableDepartments,
+    getDepartmentRoutes,
     submitDepartmentRoute,
     updateDepartmentRouteDraft,
     type AccessPointDropdownItem,
@@ -12,22 +14,10 @@ import {
     type DepartmentRouteItem,
 } from '../services/techAdminService'
 
-export const SAVED_ROUTES_KEY = 'dwarpal_department_routes'
-
-function loadSavedRoutes(): DepartmentRouteItem[] {
-    try {
-        const raw = localStorage.getItem(SAVED_ROUTES_KEY)
-        const parsed = raw ? JSON.parse(raw) : []
-        return Array.isArray(parsed) ? parsed : []
-    } catch {
-        return []
-    }
-}
-
 export default function DepartmentRoutesPage() {
     const [departments, setDepartments] = useState<AvailableDepartmentItem[]>([])
     const [accessPoints, setAccessPoints] = useState<AccessPointDropdownItem[]>([])
-    const [routes, setRoutes] = useState<DepartmentRouteItem[]>(() => loadSavedRoutes())
+    const [routes, setRoutes] = useState<DepartmentRouteItem[]>([])
 
     const [isLoadingOptions, setIsLoadingOptions] = useState(true)
     const [editingRouteId, setEditingRouteId] = useState<number | null>(null)
@@ -44,16 +34,17 @@ export default function DepartmentRoutesPage() {
     useEffect(() => {
         let ignore = false
 
-        Promise.all([getAvailableDepartments(), getAccessPointsDropdown()])
-            .then(([deptList, apList]) => {
+        Promise.all([getAvailableDepartments(), getAccessPointsDropdown(), getDepartmentRoutes()])
+            .then(([deptList, apList, routeList]) => {
                 if (ignore) return
                 setDepartments(deptList)
                 setAccessPoints(apList)
+                setRoutes(routeList)
             })
             .catch((err) => {
                 if (!ignore) {
                     setError(
-                        getApiError(err, 'Failed to load departments or access points.')
+                        getApiError(err, 'Failed to load departments, access points or routes.')
                     )
                 }
             })
@@ -65,6 +56,10 @@ export default function DepartmentRoutesPage() {
             ignore = true
         }
     }, [])
+
+    const reloadRoutes = async () => {
+        setRoutes(await getDepartmentRoutes())
+    }
 
     const getApLabel = (id: number) => {
         const ap = accessPoints.find((item) => item.id === id)
@@ -142,15 +137,10 @@ export default function DepartmentRoutesPage() {
         setIsSaving(true)
         try {
             if (editingRouteId) {
-                const updated = await updateDepartmentRouteDraft(editingRouteId, {
+                await updateDepartmentRouteDraft(editingRouteId, {
                     access_point_ids: selectedApIds,
                     ...(gateIdNum ? { department_gate_id: gateIdNum } : {}),
                 })
-                const nextList = routes.map((r) =>
-                    (r.id ?? r.route_id) === editingRouteId ? updated : r
-                )
-                setRoutes(nextList)
-                localStorage.setItem(SAVED_ROUTES_KEY, JSON.stringify(nextList))
                 setSuccessMessage(`Draft Route #${editingRouteId} updated successfully.`)
             } else {
                 const created = await createDepartmentRoute({
@@ -159,15 +149,10 @@ export default function DepartmentRoutesPage() {
                     ...(gateIdNum ? { department_gate_id: gateIdNum } : {}),
                 })
                 const createdId = created.id ?? created.route_id
-                const nextList = [
-                    created,
-                    ...routes.filter((r) => (r.id ?? r.route_id) !== createdId),
-                ]
-                setRoutes(nextList)
-                localStorage.setItem(SAVED_ROUTES_KEY, JSON.stringify(nextList))
                 setSuccessMessage(`Draft Route #${createdId ?? ''} created successfully.`)
             }
             resetForm()
+            await reloadRoutes()
         } catch (err) {
             setError(
                 getApiError(
@@ -187,12 +172,8 @@ export default function DepartmentRoutesPage() {
         setSuccessMessage('')
         setSubmittingRouteId(routeId)
         try {
-            const submitted = await submitDepartmentRoute(routeId)
-            const nextList = routes.map((r) =>
-                (r.id ?? r.route_id) === routeId ? submitted : r
-            )
-            setRoutes(nextList)
-            localStorage.setItem(SAVED_ROUTES_KEY, JSON.stringify(nextList))
+            await submitDepartmentRoute(routeId)
+            await reloadRoutes()
             if (editingRouteId === routeId) resetForm()
             setSuccessMessage(`Route #${routeId} submitted for Admin approval.`)
         } catch (err) {
@@ -426,9 +407,23 @@ export default function DepartmentRoutesPage() {
 
             {/* Created Draft Routes */}
             <div className="space-y-3">
-                <h2 className="text-sm font-bold text-[#111827]">
-                    Created Department Routes ({routes.length})
-                </h2>
+                <div className="flex items-center justify-between gap-3">
+                    <h2 className="text-sm font-bold text-[#111827]">
+                        Department Routes ({routes.length})
+                    </h2>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setError('')
+                            reloadRoutes().catch((err) =>
+                                setError(getApiError(err, 'Failed to load routes.'))
+                            )
+                        }}
+                        className={plainButton}
+                    >
+                        <RefreshCw size={14} /> Refresh
+                    </button>
+                </div>
 
                 {routes.length === 0 ? (
                     <div className="rounded-xl border border-[#e5e7eb] bg-white px-6 py-8 text-center text-xs text-[#6b7280]">
@@ -456,9 +451,7 @@ export default function DepartmentRoutesPage() {
                                                     v{route.version}
                                                 </span>
                                             )}
-                                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#374151]">
-                                                {status}
-                                            </span>
+                                            <StatusBadge status={status} />
                                         </div>
                                         <h3 className="mt-1.5 text-sm font-bold text-[#111827]">
                                             {route.department_name ||
@@ -467,6 +460,11 @@ export default function DepartmentRoutesPage() {
                                         {route.department_gate_id && (
                                             <p className="mt-0.5 text-[11px] text-[#6b7280]">
                                                 Department Gate: {getApLabel(route.department_gate_id)}
+                                            </p>
+                                        )}
+                                        {route.rejection_reason && (
+                                            <p className="mt-0.5 text-[11px] text-red-700">
+                                                Rejected: {route.rejection_reason}
                                             </p>
                                         )}
                                     </div>

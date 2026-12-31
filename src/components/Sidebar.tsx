@@ -7,13 +7,13 @@ import {
   CalendarDays,
   Clock,
   LayoutDashboard,
+  ListChecks,
   PlusCircle,
   Route,
   ShieldCheck,
   UserCheck,
   UserPlus,
   Users,
-  Video,
   CalendarOff,
 } from 'lucide-react'
 import { getStoredRole, type UserRole } from '../services/api'
@@ -39,7 +39,14 @@ const menuItems: MenuItem[] = [
     path: '/dashboard',
     icon: LayoutDashboard,
     section: 'Overview',
-    roles: ['superadmin'],
+    roles: ['superadmin', 'admin', 'hr', 'techadmin', 'employee'],
+  },
+  {
+    label: 'My Requests',
+    path: '/my-requests',
+    icon: ListChecks,
+    section: 'Overview',
+    roles: ['hr'],
   },
   {
     label: 'Create Organization',
@@ -130,16 +137,9 @@ const menuItems: MenuItem[] = [
   {
     label: 'Guests',
     path: '/guests',
-    icon: Users,
-    section: 'Management',
-    roles: ['employee'],
-  },
-  {
-    label: 'Guest Approvals',
-    path: '/guests/approval',
     icon: UserCheck,
     section: 'Management',
-    roles: ['admin'],
+    roles: ['admin', 'hr', 'techadmin', 'employee'],
   },
 
   // Tech Admin links
@@ -148,19 +148,12 @@ const menuItems: MenuItem[] = [
     path: '/tech-admin/access-points',
     icon: ShieldCheck,
     section: 'Management',
-    roles: ['techadmin'],
+    roles: ['techadmin', 'admin'],
   },
   {
     label: 'Camera Pairing',
     path: '/tech-admin/camera-pairing',
     icon: Camera,
-    section: 'Management',
-    roles: ['techadmin'],
-  },
-  {
-    label: 'Camera Devices',
-    path: '/tech-admin/camera-devices',
-    icon: Video,
     section: 'Management',
     roles: ['techadmin'],
   },
@@ -192,7 +185,7 @@ const menuItems: MenuItem[] = [
     path: '/attendance',
     icon: ClipboardCheck,
     section: 'Management',
-    roles: ['admin', 'hr', 'employee'],
+    roles: ['admin', 'hr', 'techadmin', 'employee'],
   },
   {
     label: 'Leave Management',
@@ -202,7 +195,7 @@ const menuItems: MenuItem[] = [
     roles: ['employee'],
   },
   {
-    label: 'Leave Approvals',
+    label: 'Leave Requests',
     path: '/leave-approvals',
     icon: CalendarOff,
     section: 'Management',
@@ -213,14 +206,7 @@ const menuItems: MenuItem[] = [
     path: '/department-authorizations',
     icon: Building2,
     section: 'Management',
-    roles: ['hr'],
-  },
-  {
-    label: 'Dept. Authorization Approval',
-    path: '/department-authorizations/approval',
-    icon: Building2,
-    section: 'Management',
-    roles: ['admin'],
+    roles: ['hr', 'admin'],
   },
 
 ]
@@ -242,8 +228,8 @@ export default function Sidebar({
     name: 'Overview' | 'Management' | 'Create New'
     label: string
   }> = [
-      { name: 'Create New', label: 'Create New' },
       { name: 'Overview', label: 'Overview' },
+      { name: 'Create New', label: 'Create New' },
       { name: 'Management', label: 'Management' },
     ]
 

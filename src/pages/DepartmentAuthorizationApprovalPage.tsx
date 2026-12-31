@@ -141,7 +141,7 @@ export default function DepartmentAuthorizationApprovalPage() {
         <div className="w-full space-y-6 p-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-[22px] font-bold text-[#111827]">Department Authorization Approvals</h1>
+                    <h1 className="text-[22px] font-bold text-[#111827]">Department Authorizations</h1>
                     <p className="mt-1 text-xs text-[#6b7280]">Review additional department access and change requests</p>
                 </div>
                 <button
@@ -164,7 +164,7 @@ export default function DepartmentAuthorizationApprovalPage() {
                     onClick={() => setTab('authorizations')}
                     className={`px-4 py-2 text-xs font-semibold ${tab === 'authorizations' ? 'border-b-2 border-[#058c59] text-[#058c59]' : 'text-[#6b7280]'}`}
                 >
-                    Authorizations ({authorizations.length})
+                    Pending ({authorizations.length})
                 </button>
                 <button
                     type="button"

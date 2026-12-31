@@ -2,6 +2,22 @@ import { api } from './api'
 
 export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export type LeaveType = 'PAID' | 'UNPAID'
+export type LeaveCategory =
+    | 'CL'
+    | 'EL'
+    | 'MEDICAL'
+    | 'RESTRICTED_HOLIDAY'
+    | 'OFFICIAL_TOUR'
+    | 'OTHER'
+
+export const LEAVE_CATEGORIES: { value: LeaveCategory; label: string }[] = [
+    { value: 'CL', label: 'Casual Leave (CL)' },
+    { value: 'EL', label: 'Earned Leave (EL)' },
+    { value: 'MEDICAL', label: 'Medical Leave' },
+    { value: 'RESTRICTED_HOLIDAY', label: 'Restricted Holiday' },
+    { value: 'OFFICIAL_TOUR', label: 'Official Tour' },
+    { value: 'OTHER', label: 'Other' },
+]
 
 export interface LeaveRequest {
     id: number
@@ -15,6 +31,9 @@ export interface LeaveRequest {
     reason: string
     status: LeaveStatus
     leave_type: LeaveType | null
+    leave_category: LeaveCategory
+    leave_category_label: string
+    supporting_document: string | null
     reviewed_by: number | null
     reviewed_by_name: string | null
     reviewed_at: string | null
@@ -27,6 +46,8 @@ export interface LeaveCreatePayload {
     from_date: string
     to_date: string
     reason: string
+    leave_category: LeaveCategory
+    supporting_document: File | null
 }
 
 export type LeaveApprovalPayload =
@@ -36,7 +57,15 @@ export type LeaveApprovalPayload =
 export async function createLeaveRequest(
     payload: LeaveCreatePayload
 ): Promise<{ leave_request: LeaveRequest }> {
-    const { data } = await api.post('/leave/requests/create/', payload)
+    const form = new FormData()
+    form.append('leave_category', payload.leave_category)
+    form.append('from_date', payload.from_date)
+    form.append('to_date', payload.to_date)
+    form.append('reason', payload.reason)
+    if (payload.supporting_document) {
+        form.append('supporting_document', payload.supporting_document)
+    }
+    const { data } = await api.post('/leave/requests/create/', form)
     return data
 }
 

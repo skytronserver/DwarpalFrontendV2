@@ -1,90 +1,119 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Plus, ShieldCheck } from 'lucide-react'
-import { getApiError } from '../services/api'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Plus, RefreshCw } from 'lucide-react'
+import { ReviewActions } from '../components/ReviewActions'
 import {
-  createAccessPoint,
-  getAccessPointsDropdown,
-  type AccessPointItem,
-} from '../services/techAdminService'
+  Badge,
+  Modal,
+  Notice,
+  PageHeader,
+  StatusBadge,
+  Tabs,
+  formatDateTime,
+  inputClass,
+  plainButton,
+  primaryButton,
+  smallButton,
+} from '../components/ui'
+import { getApiError, getStoredRole } from '../services/api'
+import {
+  changeAccessPoint,
+  getAccessPointHistory,
+  getAccessPoints,
+  reviewAccessPointChange,
+  type AccessPoint,
+  type AccessPointChange,
+  type AccessPointChangeRequest,
+} from '../services/accessPointService'
+import { createAccessPoint } from '../services/techAdminService'
 
-export const SAVED_ACCESS_POINTS_KEY = 'dwarpal_access_points'
+type TabKey = 'points' | 'approvals' | 'history'
 
-function loadSavedAccessPoints(): AccessPointItem[] {
-  try {
-    const raw = localStorage.getItem(SAVED_ACCESS_POINTS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Name',
+  description: 'Description',
+  point_type: 'Type',
+  is_active: 'Active',
+  deleted: 'Deleted',
 }
 
-export default function AccessPointsPage() {
-  const [accessPoints, setAccessPoints] = useState<AccessPointItem[]>(() =>
-    loadSavedAccessPoints()
+function show(value: unknown): string {
+  if (value === true) return 'Yes'
+  if (value === false) return 'No'
+  return value === null || value === undefined || value === '' ? '-' : String(value).replaceAll('_', ' ')
+}
+
+function ChangeDetails({ change }: { change: AccessPointChange }) {
+  const keys = Object.keys(change.after ?? {}).filter(
+    (key) => show(change.before?.[key]) !== show(change.after[key])
   )
+  if (keys.length === 0) return null
+  return (
+    <ul className="space-y-0.5 text-xs text-[#374151]">
+      {keys.map((key) => (
+        <li key={key}>
+          <b>{FIELD_LABELS[key] ?? key}:</b>{' '}
+          {change.action !== 'create' && (
+            <>
+              <span className="text-[#6b7280] line-through">{show(change.before?.[key])}</span>{' → '}
+            </>
+          )}
+          {show(change.after[key])}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export default function AccessPointsPage({ initialTab = 'points' }: { initialTab?: TabKey }) {
+  const isAdmin = getStoredRole() === 'admin'
+  const [tab, setTab] = useState<TabKey>(initialTab)
+  const [points, setPoints] = useState<AccessPoint[]>([])
+  const [history, setHistory] = useState<AccessPointChange[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [busyId, setBusyId] = useState<number | null>(null)
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [isCreating, setIsCreating] = useState(false)
 
-  const [error, setError] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
+  const [editing, setEditing] = useState<AccessPoint | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editDescription, setEditDescription] = useState('')
 
-  useEffect(() => {
-    let ignore = false
-
-    getAccessPointsDropdown()
-      .then((dropdownItems) => {
-        if (ignore) return
-        setAccessPoints((prev) => {
-          const byId = new Map(prev.map((item) => [item.id, item]))
-          return dropdownItems.map((item) => ({
-            id: item.id,
-            name: item.name,
-            point_type: byId.get(item.id)?.point_type ?? 'active',
-            description: byId.get(item.id)?.description,
-            is_active: true,
-          }))
-        })
-      })
-      .catch(() => {
-        // Keep locally saved list if dropdown call fails
-      })
-
-    return () => {
-      ignore = true
+  const load = useCallback(async () => {
+    try {
+      const [pointList, changes] = await Promise.all([getAccessPoints(), getAccessPointHistory()])
+      setPoints(pointList)
+      setHistory(changes)
+    } catch (err) {
+      setError(getApiError(err, 'Failed to load access points.'))
+    } finally {
+      setIsLoading(false)
     }
   }, [])
 
-  const handleCreateAccessPoint = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const pending = history.filter((item) => item.status.toLowerCase() === 'pending')
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault()
     setError('')
-    setSuccessMessage('')
-
-    if (!name.trim()) {
-      setError('Access point name is required.')
-      return
-    }
-
+    setMessage('')
     setIsCreating(true)
     try {
-      const created = await createAccessPoint({
+      await createAccessPoint({
         name: name.trim(),
         ...(description.trim() ? { description: description.trim() } : {}),
       })
-      const nextList = [
-        created,
-        ...accessPoints.filter((ap) => ap.id !== created.id),
-      ]
-      setAccessPoints(nextList)
-      localStorage.setItem(SAVED_ACCESS_POINTS_KEY, JSON.stringify(nextList))
+      setMessage(`Access point "${name.trim()}" sent to Admin for approval.`)
       setName('')
       setDescription('')
-      setSuccessMessage(
-        `Access Point "${created.name}" (#${created.id}) created.`
-      )
+      await load()
     } catch (err) {
       setError(getApiError(err, 'Failed to create access point.'))
     } finally {
@@ -92,139 +121,287 @@ export default function AccessPointsPage() {
     }
   }
 
+  const change = async (point: AccessPoint, payload: AccessPointChangeRequest) => {
+    setError('')
+    setMessage('')
+    setBusyId(point.id)
+    try {
+      const result = await changeAccessPoint(point.id, payload)
+      setMessage(result.message)
+      setEditing(null)
+      await load()
+    } catch (err) {
+      setError(getApiError(err, 'Failed to change the access point.'))
+      setEditing(null)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const review = async (item: AccessPointChange, action: 'approve' | 'reject', reason = '') => {
+    setError('')
+    setMessage('')
+    try {
+      await reviewAccessPointChange(item.id, action, reason)
+      setMessage(
+        `${item.action_label} of "${item.access_point_name}" ${action === 'approve' ? 'approved' : 'rejected'}.`
+      )
+    } catch (err) {
+      setError(getApiError(err, `Failed to ${action} the request.`))
+    }
+    await load()
+  }
+
+  const removePoint = (point: AccessPoint) => {
+    if (window.confirm(`Delete "${point.name}"? Its history is kept.`)) {
+      void change(point, { action: 'delete' })
+    }
+  }
+
   return (
-    <div className="w-full p-6 space-y-6">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
-          Access Points
-        </h1>
-        <p className="mt-1 text-xs text-[#6b7280]">
-          Register physical access points (gates & doors) for your organization
-        </p>
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
+    <div className="w-full space-y-6 p-6">
+      <PageHeader
+        title="Access Points"
+        subtitle={
+          isAdmin
+            ? 'All gates and doors of your organization. Your own changes apply at once.'
+            : 'Gates and doors of your organization. New points and edits need Admin approval.'
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button type="button" onClick={() => void load()} className={plainButton}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+          <Tabs
+            active={tab}
+            onChange={setTab}
+            tabs={[
+              { key: 'points', label: `Access Points (${points.length})` },
+              {
+                key: 'approvals',
+                label: `${isAdmin ? 'Pending Approvals' : 'Waiting for Admin'} (${pending.length})`,
+              },
+              { key: 'history', label: 'History' },
+            ]}
+          />
         </div>
-      )}
+      </PageHeader>
 
-      {successMessage && (
-        <div className="rounded-lg border border-[#058c59]/25 bg-[#e9f7f0] px-4 py-3 text-xs font-medium text-[#055e3c]">
-          {successMessage}
-        </div>
-      )}
+      <Notice error={error} message={message} />
 
-      {/* 18A: Create Access Point */}
-      <div className="max-w-2xl rounded-xl border border-[#e5e7eb] bg-white p-6">
-        <div className="mb-4 flex items-center gap-2.5 border-b border-[#f1f5f9] pb-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e9f7f0] text-[#058c59]">
-            <ShieldCheck size={18} />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-[#111827]">
-              Create Physical Access Point
-            </h2>
-            <p className="text-[11px] text-[#6b7280]">
-              Add entry gates, exit gates, stairs, floor, or department gates
-            </p>
-          </div>
-        </div>
-
-        <form onSubmit={handleCreateAccessPoint} className="space-y-4">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#374151]">
-              Access Point Name *
-            </label>
+      {tab === 'points' && !isAdmin && (
+        <form
+          onSubmit={(event) => void create(event)}
+          className="grid max-w-4xl gap-3 rounded-xl border border-[#e5e7eb] bg-white p-5 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end"
+        >
+          <label className="text-xs font-medium text-[#374151]">
+            New access point name *
             <input
-              type="text"
+              required
+              maxLength={150}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(event) => setName(event.target.value)}
               placeholder="Second Floor Gate"
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+              className={`mt-1 ${inputClass}`}
             />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#374151]">
-              Description (Optional)
-            </label>
-            <textarea
-              rows={2}
+          </label>
+          <label className="text-xs font-medium text-[#374151]">
+            Description
+            <input
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Access point located on the second floor."
-              className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#058c59]"
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Optional"
+              className={`mt-1 ${inputClass}`}
             />
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={isCreating}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#058c59] px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_-2px_rgba(5,140,89,0.4)] hover:bg-[#04784c] disabled:opacity-70 cursor-pointer"
-            >
-              <Plus size={15} />
-              {isCreating ? 'Creating...' : 'Create Access Point'}
-            </button>
-          </div>
+          </label>
+          <button type="submit" disabled={isCreating || !name.trim()} className={primaryButton}>
+            <Plus size={14} /> {isCreating ? 'Sending...' : 'Send for Approval'}
+          </button>
         </form>
-      </div>
+      )}
 
-      {/* Created Access Points Table */}
-      <div className="overflow-hidden rounded-xl border border-[#e5e7eb] bg-white">
-        <div className="border-b border-[#f1f5f9] px-5 py-3.5">
-          <h2 className="text-sm font-bold text-[#111827]">
-            Created Access Points ({accessPoints.length})
-          </h2>
+      {isLoading ? (
+        <div className="rounded-xl border border-[#e5e7eb] bg-white p-8 text-center text-xs text-[#6b7280]">
+          Loading access points...
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+      ) : tab === 'points' ? (
+        <div className="overflow-x-auto rounded-xl border border-[#e5e7eb] bg-white">
+          <table className="w-full text-left">
             <thead>
               <tr className="border-b border-[#f1f5f9] bg-[#f8fafc] text-[10px] font-semibold uppercase tracking-wider text-[#6b7280]">
-                <th className="px-5 py-3">ID</th>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Point Type</th>
-                <th className="px-4 py-3">Description</th>
+                <th className="px-5 py-3">Name</th>
+                <th className="px-4 py-3">Used by routes</th>
+                <th className="px-4 py-3">Devices</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f1f5f9]">
-              {accessPoints.length === 0 ? (
+            <tbody className="divide-y divide-[#f1f5f9] text-xs">
+              {points.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-5 py-8 text-center text-xs text-[#6b7280]">
-                    No access points created yet. Create one above!
+                  <td colSpan={5} className="px-5 py-8 text-center text-[#6b7280]">
+                    No access points yet.
                   </td>
                 </tr>
-              ) : (
-                accessPoints.map((ap) => (
-                  <tr key={ap.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3 text-xs font-semibold text-[#6b7280]">
-                      #{ap.id}
+              )}
+              {points.map((point) => {
+                const cameras = [point.devices.entry_camera, point.devices.exit_camera].filter(
+                  (device) => device?.paired
+                ).length
+                const locked = busyId === point.id || Boolean(point.pending_change)
+                return (
+                  <tr key={point.id}>
+                    <td className="px-5 py-3">
+                      <p className="font-semibold text-[#111827]">{point.name}</p>
+                      <p className="text-[11px] text-[#6b7280]">
+                        #{point.id}
+                        {point.description ? ` · ${point.description}` : ''}
+                      </p>
                     </td>
-                    <td className="px-4 py-3 text-xs font-semibold text-[#111827]">
-                      {ap.name}
+                    <td className="px-4 py-3 text-[#374151]">
+                      {point.used_by_routes.length > 0 ? point.used_by_routes.join(', ') : '-'}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-[#374151]">
+                      {cameras} of 2 cameras · {point.devices.lock_device?.paired ? 1 : 0} of 1 lock
                     </td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full bg-[#e9f7f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#058c59]">
-                        {ap.point_type}
-                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        <Badge tone={point.is_active ? 'green' : 'gray'}>
+                          {point.is_active ? 'Active' : 'Inactive'}
+                        </Badge>
+                        {point.pending_change && (
+                          <Badge tone="amber">{point.pending_change.action_label} waiting</Badge>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#6b7280]">
-                      {ap.description || '-'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full bg-[#e9f7f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#058c59]">
-                        {ap.is_active === false ? 'Inactive' : 'Active'}
-                      </span>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => {
+                            setEditing(point)
+                            setEditName(point.name)
+                            setEditDescription(point.description)
+                          }}
+                          className={smallButton}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() =>
+                            void change(point, {
+                              action: point.is_active ? 'deactivate' : 'activate',
+                            })
+                          }
+                          className={smallButton}
+                        >
+                          {point.is_active ? 'Deactivate' : 'Activate'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => removePoint(point)}
+                          className={`${smallButton} text-red-700`}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                ))
-              )}
+                )
+              })}
             </tbody>
           </table>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-3">
+          {(tab === 'approvals' ? pending : history).length === 0 && (
+            <div className="rounded-xl border border-[#e5e7eb] bg-white p-8 text-center text-xs text-[#6b7280]">
+              {tab === 'approvals' ? 'Nothing is waiting for approval.' : 'No changes recorded yet.'}
+            </div>
+          )}
+          {(tab === 'approvals' ? pending : history).map((item) => (
+            <div key={item.id} className="rounded-xl border border-[#e5e7eb] bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-[#111827]">{item.access_point_name}</h2>
+                    <Badge>{item.action_label}</Badge>
+                    <StatusBadge status={item.status} />
+                  </div>
+                  <ChangeDetails change={item} />
+                  <p className="text-[11px] text-[#6b7280]">
+                    By {item.requested_by ?? '-'} on {formatDateTime(item.created_at)}
+                    {item.reviewed_at
+                      ? ` · Reviewed by ${item.reviewed_by ?? '-'} on ${formatDateTime(item.reviewed_at)}`
+                      : ''}
+                  </p>
+                  {item.rejection_reason && (
+                    <p className="text-xs text-red-700">Reason: {item.rejection_reason}</p>
+                  )}
+                </div>
+                {tab === 'approvals' && isAdmin && (
+                  <ReviewActions
+                    onApprove={() => review(item, 'approve')}
+                    onReject={(reason) => review(item, 'reject', reason)}
+                  />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editing && (
+        <Modal title="Edit Access Point" onClose={() => setEditing(null)}>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void change(editing, {
+                action: 'update',
+                name: editName.trim(),
+                description: editDescription.trim(),
+              })
+            }}
+          >
+            <label className="block text-xs font-medium text-[#374151]">
+              Name *
+              <input
+                required
+                maxLength={150}
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+                className={`mt-1 ${inputClass}`}
+              />
+            </label>
+            <label className="block text-xs font-medium text-[#374151]">
+              Description
+              <textarea
+                rows={2}
+                value={editDescription}
+                onChange={(event) => setEditDescription(event.target.value)}
+                className={`mt-1 ${inputClass}`}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setEditing(null)} className={plainButton}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyId === editing.id || !editName.trim()}
+                className={primaryButton}
+              >
+                {isAdmin ? 'Save' : 'Send for Approval'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   )
 }

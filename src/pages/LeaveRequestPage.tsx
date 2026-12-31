@@ -1,13 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, Plus, RefreshCw } from 'lucide-react'
+import { ProtectedFileLink } from '../components/ProtectedFileLink'
 import { getApiError } from '../services/api'
 import {
+    LEAVE_CATEGORIES,
     createLeaveRequest,
     getMyLeaveRequests,
+    type LeaveCategory,
     type LeaveRequest,
 } from '../services/leaveService'
 
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+
 const INITIAL_FORM = {
+    leave_category: '' as LeaveCategory | '',
     from_date: '',
     to_date: '',
     reason: '',
@@ -16,6 +22,8 @@ const INITIAL_FORM = {
 export default function LeaveRequestPage() {
     const [requests, setRequests] = useState<LeaveRequest[]>([])
     const [form, setForm] = useState(INITIAL_FORM)
+    const [document, setDocument] = useState<File | null>(null)
+    const documentInput = useRef<HTMLInputElement>(null)
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState('')
@@ -45,14 +53,26 @@ export default function LeaveRequestPage() {
             setError('To date cannot be before from date.')
             return
         }
+        if (!form.leave_category) {
+            setError('Select a leave type.')
+            return
+        }
+        if (document && document.size > MAX_DOCUMENT_BYTES) {
+            setError('The supporting document cannot be larger than 10 MB.')
+            return
+        }
         setSubmitting(true)
         try {
             await createLeaveRequest({
+                leave_category: form.leave_category,
+                supporting_document: document,
                 from_date: form.from_date,
                 to_date: form.to_date,
                 reason: form.reason.trim(),
             })
             setForm(INITIAL_FORM)
+            setDocument(null)
+            if (documentInput.current) documentInput.current.value = ''
             setSuccess('Leave request submitted successfully for Admin approval.')
             await load()
         } catch (err) {
@@ -92,6 +112,40 @@ export default function LeaveRequestPage() {
             <form onSubmit={submit} className="rounded-xl border border-[#e5e7eb] bg-white p-5">
                 <h2 className="mb-4 flex items-center gap-2 text-sm font-bold"><Plus size={17} /> Request Leave</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-semibold text-[#374151]">
+                        Leave type
+                        <select
+                            required
+                            value={form.leave_category}
+                            onChange={(event) =>
+                                setForm((prev) => ({
+                                    ...prev,
+                                    leave_category: event.target.value as LeaveCategory,
+                                }))
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#d1d5db] bg-white px-3 py-2 text-sm"
+                        >
+                            <option value="">Select leave type</option>
+                            {LEAVE_CATEGORIES.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {item.label}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="text-xs font-semibold text-[#374151]">
+                        Supporting document (optional)
+                        <input
+                            ref={documentInput}
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,.pdf"
+                            onChange={(event) => setDocument(event.target.files?.[0] ?? null)}
+                            className="mt-1 w-full rounded-lg border border-[#d1d5db] px-3 py-1.5 text-xs file:mr-3 file:rounded-md file:border-0 file:bg-[#e9f7f0] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#058c59]"
+                        />
+                        <span className="mt-1 block text-[11px] font-normal text-[#6b7280]">
+                            PDF, JPG, PNG or WEBP, up to 10 MB
+                        </span>
+                    </label>
                     <label className="text-xs font-semibold text-[#374151]">
                         From date
                         <input
@@ -142,7 +196,7 @@ export default function LeaveRequestPage() {
                     <div key={item.id} className="rounded-xl border border-[#e5e7eb] bg-white p-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <h3 className="text-sm font-bold">Leave #{item.id}</h3>
+                                <h3 className="text-sm font-bold">{item.leave_category_label}</h3>
                                 <p className="mt-1 text-xs text-[#6b7280]">
                                     {item.from_date === item.to_date ? item.from_date : `${item.from_date} – ${item.to_date}`} · {item.total_days} day(s)
                                 </p>
@@ -152,6 +206,14 @@ export default function LeaveRequestPage() {
                             </span>
                         </div>
                         <p className="mt-3 text-xs text-[#374151]"><b>Reason:</b> {item.reason}</p>
+                        {item.supporting_document && (
+                            <ProtectedFileLink
+                                url={item.supporting_document}
+                                className="mt-2 text-xs font-semibold text-[#058c59] underline"
+                            >
+                                View supporting document
+                            </ProtectedFileLink>
+                        )}
                         {item.status === 'REJECTED' && item.rejection_reason && (
                             <p className="mt-2 text-xs text-red-700"><b>Rejection reason:</b> {item.rejection_reason}</p>
                         )}

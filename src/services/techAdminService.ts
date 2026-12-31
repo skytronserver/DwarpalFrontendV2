@@ -113,43 +113,68 @@ export interface AvailableDepartmentItem {
   sections?: { id: number; name: string; description?: string }[]
 }
 
+export interface NoRouteReason {
+  code: string
+  message: string
+}
+
+export interface OverviewPerson {
+  user_id: number
+  name: string
+  role: string
+  department_name: string | null
+  has_route: boolean
+  has_access: boolean
+  all_access_points: boolean
+  direct_access_point_count: number
+  individual_route_count: number
+  primary_route_available: boolean
+  additional_route_count: number
+  no_route_reasons: NoRouteReason[]
+}
+
 export interface AccessRoutesOverviewResponse {
-  organization_id?: number
-  total_users?: number
-  users_with_routes: {
-    user_id: number
-    name?: string
-    additional_route_count?: number
-  }[]
-  users_without_routes: {
-    user_id: number
-    name?: string
-    reason?: string
+  total_users: number
+  users_with_routes: OverviewPerson[]
+  users_without_routes: OverviewPerson[]
+}
+
+export interface RouteDetails {
+  route_id: number
+  department_name: string
+  version: number
+  usable: boolean
+  points: {
+    sequence: number
+    access_point_id: number
+    access_point_name: string
+    is_active: boolean
   }[]
 }
 
 export interface PersonAccessRouteDetails {
-  user?: {
-    id?: number
-    name?: string
-    first_name?: string
-    last_name?: string
-    role?: string
-    department_id?: number
-    designation_id?: number
-    employee_approval_status?: string
+  user: {
+    id: number
+    name: string
+    role: string
+    department_name: string | null
+    section_name: string | null
+    designation_name: string | null
+    is_active: boolean
+    employee_approval_status: string | null
   }
-  id?: number
-  name?: string
-  employee_name?: string
-  first_name?: string
-  last_name?: string
-  primary_route?: unknown
-  additional_department_authorizations?: unknown[]
-  ordered_access_points?: AccessPointItem[]
-  access_points?: AccessPointItem[]
-  authorization_history?: unknown[]
-  [key: string]: unknown
+  route_summary: { has_access: boolean; all_access_points: boolean }
+  primary_department_route: RouteDetails | null
+  additional_department_routes: {
+    authorization_id: number
+    department_name: string
+    duration: string
+    route: RouteDetails
+  }[]
+  individual_routes: RouteDetails[]
+  direct_access_points: { id: number; name: string; point_type: string }[]
+  authorization_history: Record<string, unknown>[]
+  no_route_reasons: NoRouteReason[]
 }
 
 // 18A: Tech Admin creates a physical access point
@@ -185,6 +210,14 @@ export async function createDepartmentRoute(
     payload
   )
   return data
+}
+
+// Tech Admin lists every department route with its current approval status
+export async function getDepartmentRoutes(): Promise<DepartmentRouteItem[]> {
+  const { data } = await api.get<{ results?: DepartmentRouteItem[] }>(
+    '/tech-admin/department-routes/create/'
+  )
+  return data.results ?? []
 }
 
 // 18C: Tech Admin updates access points order and department gate on a draft route
@@ -257,9 +290,10 @@ export async function unassignAccessPointFromEmployee(
 }
 
 // 18A.2 / 18I: Tech Admin fetches available departments
-export async function getAvailableDepartments(): Promise<
-  AvailableDepartmentItem[]
-> {
+// Guests may only visit departments that already have an approved route.
+export async function getAvailableDepartments(
+  purpose?: 'guests'
+): Promise<AvailableDepartmentItem[]> {
   const { data } = await api.get<
     | AvailableDepartmentItem[]
     | {
@@ -268,7 +302,9 @@ export async function getAvailableDepartments(): Promise<
       results?: AvailableDepartmentItem[]
       data?: AvailableDepartmentItem[]
     }
-  >('/tech-admin/available-departments/')
+  >('/tech-admin/available-departments/', {
+    params: purpose ? { for: purpose } : undefined,
+  })
 
   if (Array.isArray(data)) return data
   return (
@@ -282,18 +318,18 @@ export async function getAvailableDepartments(): Promise<
 
 // 18J: Organization-wide access routes overview
 export async function getAccessRoutesOverview(): Promise<AccessRoutesOverviewResponse> {
-  const { data } = await api.get<AccessRoutesOverviewResponse>(
+  const { data } = await api.get<{ data: AccessRoutesOverviewResponse }>(
     '/access-routes/overview/'
   )
-  return data
+  return data.data
 }
 
 // 18K: Employee access route details and history
 export async function getPersonAccessRouteDetails(
   userId: number | string
 ): Promise<PersonAccessRouteDetails> {
-  const { data } = await api.get<PersonAccessRouteDetails>(
+  const { data } = await api.get<{ data: PersonAccessRouteDetails }>(
     `/access-routes/people/${userId}/`
   )
-  return data
+  return data.data
 }

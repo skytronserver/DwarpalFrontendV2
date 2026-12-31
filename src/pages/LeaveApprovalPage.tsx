@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react'
+import { ProtectedFileLink } from '../components/ProtectedFileLink'
 import { getApiError } from '../services/api'
 import {
     getLeaveHistory,
@@ -92,7 +93,7 @@ export default function LeaveApprovalPage() {
         <div className="w-full space-y-6 p-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-[22px] font-bold text-[#111827]">Leave Approvals</h1>
+                    <h1 className="text-[22px] font-bold text-[#111827]">Leave Requests</h1>
                     <p className="mt-1 text-xs text-[#6b7280]">Review employee leave requests and leave history</p>
                 </div>
                 <button
@@ -173,6 +174,17 @@ export default function LeaveApprovalPage() {
                                     </div>
                                 </div>
                                 <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                                    <p><b>Leave type:</b> {item.leave_category_label}</p>
+                                    {item.supporting_document && (
+                                    <p>
+                                        <ProtectedFileLink
+                                            url={item.supporting_document}
+                                            className="font-semibold text-[#058c59] underline"
+                                        >
+                                            View supporting document
+                                        </ProtectedFileLink>
+                                    </p>
+                                )}
                                     <p><b>Dates:</b> {item.from_date === item.to_date ? item.from_date : `${item.from_date} – ${item.to_date}`}</p>
                                     <p><b>Submitted:</b> {item.created_at ? new Date(item.created_at).toLocaleString() : '-'}</p>
                                     <p className="sm:col-span-2"><b>Reason:</b> {item.reason}</p>
@@ -215,6 +227,17 @@ export default function LeaveApprovalPage() {
                                 </span>
                             </div>
                             <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                                    <p><b>Leave type:</b> {item.leave_category_label}</p>
+                                    {item.supporting_document && (
+                                    <p>
+                                        <ProtectedFileLink
+                                            url={item.supporting_document}
+                                            className="font-semibold text-[#058c59] underline"
+                                        >
+                                            View supporting document
+                                        </ProtectedFileLink>
+                                    </p>
+                                )}
                                 <p><b>Dates:</b> {item.from_date === item.to_date ? item.from_date : `${item.from_date} – ${item.to_date}`} · {item.total_days} day(s)</p>
                                 <p><b>Reviewed by:</b> {item.reviewed_by_name || '-'}</p>
                                 <p className="sm:col-span-2"><b>Reason:</b> {item.reason}</p>

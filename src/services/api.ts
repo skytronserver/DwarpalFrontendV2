@@ -29,12 +29,19 @@ export function normalizeRole(rawRole?: string | null): UserRole {
     return 'admin'
 }
 
-export function getRoleHomePath(role: UserRole): string {
-    if (role === 'superadmin') return '/dashboard'
-    if (role === 'hr') return '/departments'
-    if (role === 'techadmin') return '/tech-admin/access-points'
-    if (role === 'employee') return '/guests'
-    return '/hr/create'
+// Every role lands on its own dashboard after signing in.
+export const HOME_PATH = '/dashboard'
+
+/**
+ * Removes everything this site saved in the browser, so the next person who signs in
+ * on the same computer never sees data of the previous user or organization.
+ */
+export function clearSession(): void {
+    for (const key of Object.keys(localStorage)) {
+        if (key === AUTH_TOKEN_KEY || key === USER_ROLE_KEY || key.startsWith('dwarpal_')) {
+            localStorage.removeItem(key)
+        }
+    }
 }
 
 export function getStoredRole(): UserRole {

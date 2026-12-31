@@ -2,12 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Camera, RefreshCw, Unlink } from 'lucide-react'
 import { getApiError } from '../services/api'
 import {
-  clearStoredCameraPairing,
   getCameraDeviceHistory,
-  unpairAccessPointDevice,
   type DeviceHistoryItem,
   type DeviceHistoryResponse,
 } from '../services/cameraPairingService'
+import { untagDevice, type DevicePosition } from '../services/accessPointService'
 import {
   getAccessPointsDropdown,
   type AccessPointDropdownItem,
@@ -38,7 +37,11 @@ function getStatusBadgeClasses(status: string): string {
     : 'bg-slate-100 text-[#4b5563]'
 }
 
-export default function CameraDevicesPage() {
+function getRowKey(device: DeviceHistoryItem): string {
+  return `${device.access_point_id}-${device.direction}`
+}
+
+export default function CameraDevicesPage({ embedded = false }: { embedded?: boolean }) {
   const [accessPoints, setAccessPoints] = useState<AccessPointDropdownItem[]>([])
   const [selectedAccessPointId, setSelectedAccessPointId] = useState('')
   const [scope, setScope] = useState<'single' | 'all'>('single')
@@ -111,22 +114,20 @@ export default function CameraDevicesPage() {
   )
 
   const handleUnpair = async (device: DeviceHistoryItem) => {
-    if (!device.device_token) {
-      setError('This device does not have an active device token to unpair.')
+    if (!window.confirm(`Untag ${device.name || 'this device'}? It stops working until it is paired again.`)) {
       return
     }
 
     setError('')
     setNotice('')
-    setUnpairingToken(device.device_token)
+    setUnpairingToken(getRowKey(device))
 
     try {
-      const res = await unpairAccessPointDevice(
+      await untagDevice(
         device.access_point_id,
-        device.device_token
+        device.direction.trim().toUpperCase() as DevicePosition
       )
-      clearStoredCameraPairing(device.access_point_id)
-      setNotice(res?.message || 'Device unpaired.')
+      setNotice('Device untagged.')
       await loadHistory(scope === 'all' ? undefined : selectedAccessPoint?.id)
     } catch (err) {
       setError(getApiError(err, 'Failed to unpair device.'))
@@ -157,8 +158,8 @@ export default function CameraDevicesPage() {
   const isBusy = isLoadingHistory || unpairingToken !== null
 
   return (
-    <div className="w-full space-y-6 p-6">
-      <div>
+    <div className={embedded ? 'w-full space-y-5' : 'w-full space-y-6 p-6'}>
+      <div className={embedded ? 'hidden' : ''}>
         <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
           Camera Devices
         </h1>
@@ -303,9 +304,7 @@ export default function CameraDevicesPage() {
                 </thead>
                 <tbody className="divide-y divide-[#f1f5f9]">
                   {visibleDevices.map((device, idx) => {
-                    const isPaired =
-                      device.status.trim().toUpperCase() === 'PAIRED' &&
-                      Boolean(device.device_token)
+                    const isPaired = device.status.trim().toUpperCase() === 'PAIRED'
 
                     return (
                       <tr
@@ -359,7 +358,7 @@ export default function CameraDevicesPage() {
                           {!device.paired_at && !device.unpaired_at && '—'}
                         </td>
                         <td className="px-3 py-2.5 text-right">
-                          {isPaired && device.device_token ? (
+                          {isPaired ? (
                             <button
                               type="button"
                               onClick={() => void handleUnpair(device)}
@@ -367,9 +366,9 @@ export default function CameraDevicesPage() {
                               className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               <Unlink size={12} />
-                              {unpairingToken === device.device_token
-                                ? 'Unpairing...'
-                                : 'Unpair'}
+                              {unpairingToken === getRowKey(device)
+                                ? 'Untagging...'
+                                : 'Untag'}
                             </button>
                           ) : (
                             <span className="text-[11px] text-[#9ca3af]">—</span>

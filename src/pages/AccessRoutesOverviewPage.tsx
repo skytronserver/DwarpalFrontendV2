@@ -8,39 +8,58 @@ import {
   Users,
   XCircle,
 } from 'lucide-react'
+import { Badge } from '../components/ui'
 import { getApiError, getStoredRole } from '../services/api'
 import {
   getAccessRoutesOverview,
   getPendingDepartmentRoutes,
   getPersonAccessRouteDetails,
-  type AccessPointItem,
   type AccessRoutesOverviewResponse,
+  type OverviewPerson,
   type PersonAccessRouteDetails,
+  type RouteDetails,
 } from '../services/techAdminService'
 import RouteApprovalPage from './RouteApprovalPage'
 
 type RouteTabKey = 'overview' | 'approvals'
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
+function describeAccess(person: OverviewPerson): string {
+  if (person.all_access_points) return 'All access points'
+  const parts: string[] = []
+  if (person.primary_route_available) parts.push('Department route')
+  if (person.additional_route_count) parts.push(`${person.additional_route_count} extra route(s)`)
+  if (person.individual_route_count) parts.push(`${person.individual_route_count} own route(s)`)
+  if (person.direct_access_point_count) {
+    parts.push(`${person.direct_access_point_count} access point(s)`)
+  }
+  return parts.join(' · ')
 }
 
-function asArray(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is Record<string, unknown> => asRecord(item) !== null)
-    : []
-}
-
-function getDisplayName(details: PersonAccessRouteDetails): string {
-  const userObj = asRecord(details.user)
-  const full =
-    details.employee_name ||
-    details.name ||
-    (userObj?.name as string | undefined) ||
-    `${details.first_name ?? userObj?.first_name ?? ''} ${details.last_name ?? userObj?.last_name ?? ''}`.trim()
-  return full || `User #${details.id ?? userObj?.id ?? ''}`
+function RouteLine({ route, title }: { route: RouteDetails; title: string }) {
+  return (
+    <div className="space-y-2 rounded-lg border border-[#e5e7eb] bg-slate-50 p-3">
+      <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#111827]">
+        {title}
+        <span className="font-normal text-[#6b7280]">
+          Route #{route.route_id} · v{route.version}
+        </span>
+        {!route.usable && <Badge tone="amber">Not usable now</Badge>}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {route.points.map((point) => (
+          <span
+            key={point.sequence}
+            className={`inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-medium ${
+              point.is_active ? 'text-[#111827]' : 'text-[#9ca3af] line-through'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-[#058c59]" />
+            {point.sequence}. {point.access_point_name}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export default function AccessRoutesOverviewPage({
@@ -129,16 +148,7 @@ export default function AccessRoutesOverviewPage({
   const withRoutes = overview?.users_with_routes ?? []
   const withoutRoutes = overview?.users_without_routes ?? []
 
-  const userRecord = details ? asRecord(details.user) : null
-  const orderedAps: AccessPointItem[] = details
-    ? ((details.ordered_access_points ??
-        details.access_points ??
-        []) as AccessPointItem[])
-    : []
-  const additionalAuths = details
-    ? asArray(details.additional_department_authorizations)
-    : []
-  const historyItems = details ? asArray(details.authorization_history) : []
+  const historyItems = details?.authorization_history ?? []
 
   return (
     <div className="w-full p-6 space-y-6">
@@ -248,7 +258,7 @@ export default function AccessRoutesOverviewPage({
 
         <div className="rounded-xl border border-[#e5e7eb] bg-white p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs text-[#6b7280]">Users With Routes</p>
+            <p className="text-xs text-[#6b7280]">Users With Access</p>
             <p className="mt-1 text-2xl font-bold text-[#058c59]">
               {withRoutes.length}
             </p>
@@ -260,7 +270,7 @@ export default function AccessRoutesOverviewPage({
 
         <div className="rounded-xl border border-[#e5e7eb] bg-white p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs text-[#6b7280]">Users Without Routes</p>
+            <p className="text-xs text-[#6b7280]">Users Without Access</p>
             <p className="mt-1 text-2xl font-bold text-amber-600">
               {withoutRoutes.length}
             </p>
@@ -275,16 +285,16 @@ export default function AccessRoutesOverviewPage({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: User Lists */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Users With Routes */}
+          {/* Users With Access */}
           <div className="rounded-xl border border-[#e5e7eb] bg-white overflow-hidden">
             <div className="border-b border-[#e5e7eb] px-4 py-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[#111827]">
-                Users With Routes ({withRoutes.length})
+                Users With Access ({withRoutes.length})
               </h2>
             </div>
             {withRoutes.length === 0 ? (
               <p className="p-4 text-xs text-[#6b7280]">
-                {isLoading ? 'Loading...' : 'No users have configured routes yet.'}
+                {isLoading ? 'Loading...' : 'No users have access yet.'}
               </p>
             ) : (
               <div className="divide-y divide-[#e5e7eb]">
@@ -304,11 +314,12 @@ export default function AccessRoutesOverviewPage({
                         {u.name || `User #${u.user_id}`}
                       </p>
                       <p className="text-[11px] text-[#6b7280]">
-                        User ID: #{u.user_id}
+                        {u.role.replaceAll('_', ' ')}
+                        {u.department_name ? ` · ${u.department_name}` : ''}
                       </p>
                     </div>
                     <span className="rounded-full bg-[#e9f7f0] border border-[#cdebd9] px-2.5 py-0.5 text-[11px] font-medium text-[#055e3c]">
-                      +{u.additional_route_count ?? 0} extra route(s)
+                      {describeAccess(u)}
                     </span>
                   </button>
                 ))}
@@ -316,16 +327,16 @@ export default function AccessRoutesOverviewPage({
             )}
           </div>
 
-          {/* Users Without Routes */}
+          {/* Users Without Access */}
           <div className="rounded-xl border border-[#e5e7eb] bg-white overflow-hidden">
             <div className="border-b border-[#e5e7eb] px-4 py-3">
               <h2 className="text-sm font-semibold text-[#111827]">
-                Users Without Routes ({withoutRoutes.length})
+                Users Without Access ({withoutRoutes.length})
               </h2>
             </div>
             {withoutRoutes.length === 0 ? (
               <p className="p-4 text-xs text-[#6b7280]">
-                {isLoading ? 'Loading...' : 'All users have routes.'}
+                {isLoading ? 'Loading...' : 'All users have access.'}
               </p>
             ) : (
               <div className="divide-y divide-[#e5e7eb]">
@@ -345,11 +356,12 @@ export default function AccessRoutesOverviewPage({
                         {u.name || `User #${u.user_id}`}
                       </p>
                       <p className="text-[11px] text-[#6b7280]">
-                        User ID: #{u.user_id}
+                        {u.role.replaceAll('_', ' ')}
+                        {u.department_name ? ` · ${u.department_name}` : ''}
                       </p>
                     </div>
                     <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-700">
-                      {u.reason || 'NO_ROUTE'}
+                      {u.no_route_reasons[0]?.message ?? 'No approved route'}
                     </span>
                   </button>
                 ))}
@@ -379,95 +391,81 @@ export default function AccessRoutesOverviewPage({
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e5e7eb] pb-4">
                   <div>
                     <h2 className="text-base font-bold text-[#111827]">
-                      {getDisplayName(details)}
+                      {details.user.name || `User #${details.user.id}`}
                     </h2>
                     <p className="mt-1 text-xs text-[#6b7280]">
-                      User ID #{String(details.id ?? userRecord?.id ?? selectedUserId)}
-                      {userRecord?.role ? ` · ${String(userRecord.role)}` : ''}
-                      {userRecord?.department_id
-                        ? ` · Dept #${String(userRecord.department_id)}`
-                        : ''}
+                      {[
+                        details.user.role.replaceAll('_', ' '),
+                        details.user.department_name,
+                        details.user.section_name,
+                        details.user.designation_name,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   </div>
-                  {Boolean(
-                    userRecord?.employee_approval_status ||
-                      details.employee_approval_status
-                  ) && (
-                    <span className="rounded-full bg-[#e9f7f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#055e3c]">
-                      {String(
-                        userRecord?.employee_approval_status ??
-                          details.employee_approval_status
-                      )}
-                    </span>
-                  )}
+                  <Badge tone={details.route_summary.has_access ? 'green' : 'amber'}>
+                    {details.route_summary.has_access ? 'Has access' : 'No access'}
+                  </Badge>
                 </div>
 
-                {/* Primary Route */}
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
-                    Primary Route
-                  </h3>
-                  {details.primary_route ? (
-                    <pre className="rounded-lg bg-slate-50 border border-[#e5e7eb] p-3 text-xs text-[#111827] overflow-x-auto">
-                      {JSON.stringify(details.primary_route, null, 2)}
-                    </pre>
-                  ) : (
-                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      No active primary department route assigned.
-                    </p>
-                  )}
-                </div>
+                {details.no_route_reasons.length > 0 && (
+                  <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                    {details.no_route_reasons.map((item) => (
+                      <li key={item.code}>{item.message}</li>
+                    ))}
+                  </ul>
+                )}
 
-                {/* Additional Department Authorizations */}
                 <div className="space-y-2">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
-                    Additional Department Authorizations ({additionalAuths.length})
+                    Routes
                   </h3>
-                  {additionalAuths.length === 0 ? (
+                  {details.primary_department_route && (
+                    <RouteLine
+                      route={details.primary_department_route}
+                      title={`${details.primary_department_route.department_name} (own department)`}
+                    />
+                  )}
+                  {details.additional_department_routes.map((item) => (
+                    <RouteLine
+                      key={`extra-${item.authorization_id}`}
+                      route={item.route}
+                      title={`${item.department_name} (extra, ${item.duration})`}
+                    />
+                  ))}
+                  {details.individual_routes.map((route) => (
+                    <RouteLine
+                      key={`own-${route.route_id}`}
+                      route={route}
+                      title={`${route.department_name} (given individually)`}
+                    />
+                  ))}
+                  {!details.primary_department_route &&
+                    details.additional_department_routes.length === 0 &&
+                    details.individual_routes.length === 0 && (
+                      <p className="text-xs text-[#6b7280]">No approved route.</p>
+                    )}
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
+                    {details.route_summary.all_access_points
+                      ? `All access points (${details.direct_access_points.length})`
+                      : `Access points given directly (${details.direct_access_points.length})`}
+                  </h3>
+                  {details.direct_access_points.length === 0 ? (
                     <p className="text-xs text-[#6b7280]">None</p>
                   ) : (
-                    <div className="space-y-2">
-                      {additionalAuths.map((auth, idx) => (
-                        <div
-                          key={String(auth.id ?? idx)}
-                          className="rounded-lg border border-[#e5e7eb] bg-slate-50 px-3 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
-                        >
-                          <span className="font-semibold text-[#111827]">
-                            {String(
-                              auth.department_name ??
-                                auth.department ??
-                                `Authorization #${String(auth.id ?? idx + 1)}`
-                            )}
-                          </span>
-                          <span className="text-[#6b7280]">
-                            Route #{String(auth.route_id ?? auth.route ?? '-')} ·{' '}
-                            {String(auth.authorization_type ?? auth.type ?? 'Active')}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Ordered Access Points */}
-                <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
-                    Ordered Access Points ({orderedAps.length})
-                  </h3>
-                  {orderedAps.length === 0 ? (
-                    <p className="text-xs text-[#6b7280]">No access points assigned.</p>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {orderedAps.map((ap, index) => (
-                        <div
-                          key={`${ap.id}-${index}`}
+                    <div className="flex flex-wrap gap-2">
+                      {details.direct_access_points.map((point) => (
+                        <span
+                          key={point.id}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#111827]"
                         >
                           <ShieldCheck className="h-3.5 w-3.5 text-[#058c59]" />
-                          <span>
-                            {ap.sequence ?? index + 1}. {ap.name}
-                          </span>
-                        </div>
+                          {point.name}
+                        </span>
                       ))}
                     </div>
                   )}
@@ -483,17 +481,17 @@ export default function AccessRoutesOverviewPage({
                   ) : (
                     <div className="space-y-2">
                       {historyItems.map((item, idx) => {
-                        const status = String(item.status ?? item.approval_status ?? '')
+                        const status = String(item.status ?? '')
                         const isApproved = status.toLowerCase() === 'approved'
                         const isRejected = status.toLowerCase() === 'rejected'
                         return (
                           <div
-                            key={String(item.id ?? idx)}
+                            key={String(item.authorization_id ?? idx)}
                             className="rounded-lg border border-[#e5e7eb] px-3 py-2.5 text-xs space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-[#111827]">
-                                Authorization #{String(item.id ?? idx + 1)}
+                                Authorization #{String(item.authorization_id ?? idx + 1)}
                                 {item.department_name
                                   ? ` · ${String(item.department_name)}`
                                   : ''}

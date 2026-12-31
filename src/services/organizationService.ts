@@ -12,16 +12,6 @@ export interface Organization {
   longitude: string
 }
 
-export interface CreateAdminRequest {
-  first_name: string
-  last_name: string
-  email: string
-  phone_number: string
-  organization: number
-  password: string
-  confirm_password: string
-}
-
 export async function getOrganizations(): Promise<Organization[]> {
   const { data } = await api.get<Organization[] | { results?: Organization[] }>(
     '/organizations/'
@@ -46,7 +36,7 @@ export async function createOrganization(
 }
 
 export async function createOrgAdmin(
-  payload: CreateAdminRequest
+  payload: FormData
 ): Promise<unknown> {
   const { data } = await api.post('/admin/create/', payload)
   return data

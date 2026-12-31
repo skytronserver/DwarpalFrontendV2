@@ -270,15 +270,12 @@ export function CreateOrgAdminForm({
 
     setIsSubmitting(true)
     try {
-      await createOrgAdmin({
-        first_name: String(values.first_name).trim(),
-        last_name: String(values.last_name).trim(),
-        email: String(values.email).trim(),
-        phone_number: String(values.phone_number).trim(),
-        organization: activeOrgId,
-        password: String(values.password),
-        confirm_password: String(values.confirm_password),
-      })
+      const formData = toFormData({ ...values, password: null, confirm_password: null })
+      formData.append('organization', String(activeOrgId))
+      // Passwords are sent exactly as typed.
+      formData.append('password', String(values.password))
+      formData.append('confirm_password', String(values.confirm_password))
+      await createOrgAdmin(formData)
       await onSuccess()
     } catch (err) {
       setSubmitError(getApiError(err, 'Failed to create organization admin.'))

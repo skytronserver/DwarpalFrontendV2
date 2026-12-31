@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import {
   AUTH_TOKEN_KEY,
-  getRoleHomePath,
+  HOME_PATH,
   getStoredRole,
   type UserRole,
 } from '../services/api'
@@ -26,7 +26,7 @@ export default function PrivateRoute({
   // Logged in, check if this user's role is allowed on this page
   const role = getStoredRole()
   if (allowedRoles && !allowedRoles.includes(role)) {
-    return <Navigate to={getRoleHomePath(role)} replace />
+    return <Navigate to={HOME_PATH} replace />
   }
 
   return <>{children}</>

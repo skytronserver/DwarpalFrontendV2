@@ -11,11 +11,9 @@ import { getEmployees, type EmployeeRecord } from '../services/employeeService'
 import {
   getShifts,
   submitShiftAssignment,
-  submitShiftUpdateRequest,
   type ShiftItem,
 } from '../services/shiftService'
 
-type RequestType = 'assign' | 'update'
 type AssignMode = 'employees' | 'group' | 'both'
 
 function getEmployeeName(emp: EmployeeRecord): string {
@@ -58,9 +56,7 @@ export default function AssignShiftPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [selectedShiftId, setSelectedShiftId] = useState('')
-  const [requestType, setRequestType] = useState<RequestType>('assign')
   const [mode, setMode] = useState<AssignMode>('employees')
-  const [reason, setReason] = useState('')
 
   const [search, setSearch] = useState('')
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<number[]>([])
@@ -97,10 +93,8 @@ export default function AssignShiftPage() {
     }
   }, [])
 
-  const showEmployees =
-    requestType === 'update' || mode === 'employees' || mode === 'both'
-  const showGroup =
-    requestType === 'assign' && (mode === 'group' || mode === 'both')
+  const showEmployees = mode === 'employees' || mode === 'both'
+  const showGroup = mode === 'group' || mode === 'both'
 
   const filteredSections = sections.filter((sec) => {
     if (!departmentId) return true
@@ -123,6 +117,16 @@ export default function AssignShiftPage() {
       String(emp.id) === q
     )
   })
+
+  const replacedCount = showEmployees
+    ? employees.filter(
+        (emp) =>
+          selectedEmployeeIds.includes(emp.id) &&
+          (emp.assigned_shifts ?? []).some(
+            (shift) => shift.is_active && String(shift.shift_id) !== selectedShiftId
+          )
+      ).length
+    : 0
 
   const toggleEmployee = (id: number) => {
     setSelectedEmployeeIds((prev) =>
@@ -149,39 +153,6 @@ export default function AssignShiftPage() {
 
     if (!selectedShiftId) {
       setSubmitError('Please select a shift.')
-      return
-    }
-
-    if (requestType === 'update') {
-      if (selectedEmployeeIds.length === 0) {
-        setSubmitError('Select at least one employee to change shift.')
-        return
-      }
-      if (!reason.trim()) {
-        setSubmitError('Please enter a reason for the shift change.')
-        return
-      }
-
-      setIsSubmitting(true)
-      try {
-        await submitShiftUpdateRequest({
-          shift_id: Number(selectedShiftId),
-          employee_ids: selectedEmployeeIds,
-          reason: reason.trim(),
-        })
-        const shiftName =
-          shifts.find((s) => s.id === Number(selectedShiftId))?.name ??
-          `Shift #${selectedShiftId}`
-        setSelectedEmployeeIds([])
-        setReason('')
-        setSuccessMessage(
-          `Shift change request to "${shiftName}" submitted for Admin approval.`
-        )
-      } catch (err) {
-        setSubmitError(getApiError(err, 'Failed to submit shift update request.'))
-      } finally {
-        setIsSubmitting(false)
-      }
       return
     }
 
@@ -240,7 +211,7 @@ export default function AssignShiftPage() {
           Assign Shift
         </h1>
         <p className="mt-1 text-xs text-[#6b7280]">
-          Assign an active shift to specific employees or to a department/designation group (submitted for Admin approval)
+          Give employees or a whole group a shift. After Admin approval it replaces the shift they have now.
         </p>
       </div>
 
@@ -263,38 +234,6 @@ export default function AssignShiftPage() {
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Request Type Switch */}
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-[#111827]">
-                Action Type
-              </span>
-              <div className="inline-flex rounded-lg border border-[#e5e7eb] bg-[#f8fafc] p-1">
-                {(
-                  [
-                    { id: 'assign', label: 'New Shift Assignment' },
-                    { id: 'update', label: 'Change Existing Shift' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setRequestType(item.id)
-                      setSubmitError('')
-                      setSuccessMessage('')
-                    }}
-                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                      requestType === item.id
-                        ? 'bg-[#058c59] text-white shadow-xs'
-                        : 'text-[#6b7280] hover:text-[#111827]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Step 1: Select Shift */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
@@ -303,7 +242,7 @@ export default function AssignShiftPage() {
                   className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#111827]"
                 >
                   <CalendarCheck size={14} className="text-[#058c59]" />
-                  {requestType === 'update' ? 'Select New Shift *' : 'Select Shift *'}
+                  Select Shift *
                 </label>
                 <select
                   id="shift_id"
@@ -320,8 +259,6 @@ export default function AssignShiftPage() {
                 </select>
               </div>
 
-              {/* Assignment Mode Switch (only for New Assignment) */}
-              {requestType === 'assign' && (
                 <div>
                   <span className="mb-1.5 block text-xs font-semibold text-[#111827]">
                     Assign To
@@ -352,7 +289,6 @@ export default function AssignShiftPage() {
                     ))}
                   </div>
                 </div>
-              )}
             </div>
 
             {/* Select Specific Employees */}
@@ -524,23 +460,11 @@ export default function AssignShiftPage() {
               </div>
             )}
 
-            {requestType === 'update' && (
-              <div>
-                <label
-                  htmlFor="shift_change_reason"
-                  className="mb-1.5 block text-xs font-semibold text-[#111827]"
-                >
-                  Reason for Shift Change *
-                </label>
-                <textarea
-                  id="shift_change_reason"
-                  rows={2}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Shift changed due to operational requirements."
-                  className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] outline-none focus:border-[#058c59]"
-                />
-              </div>
+            {replacedCount > 0 && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-700">
+                {replacedCount} selected employee{replacedCount > 1 ? 's' : ''} already
+                {replacedCount > 1 ? ' have' : ' has'} a shift. It will be replaced.
+              </p>
             )}
 
             {submitError && (
@@ -557,9 +481,7 @@ export default function AssignShiftPage() {
               >
                 {isSubmitting
                   ? 'Submitting...'
-                  : requestType === 'update'
-                    ? 'Submit Shift Change'
-                    : 'Submit Assignment'}
+                  : 'Submit Shift Assignment'}
               </button>
             </div>
           </form>

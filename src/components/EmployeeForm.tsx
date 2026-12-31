@@ -26,7 +26,8 @@ interface EmployeeFormProps {
     departments: DepartmentItem[]
     sections: SectionItem[]
     designations: DesignationItem[]
-    onSuccess: () => void | Promise<void>
+    /** pendingApproval is true when an HR edit waits for the Admin. */
+    onSuccess: (pendingApproval: boolean) => void | Promise<void>
     onCancel?: () => void
 }
 
@@ -162,17 +163,18 @@ export function EmployeeForm({
                 return fd
             }
 
+            let pendingApproval = false
             if (isEdit && employee) {
-                await updateEmployee(
+                const result = await updateEmployee(
                     employee.id,
-                    hasFiles ? buildFormData() : payloadObj,
-                    'patch'
+                    hasFiles ? buildFormData() : payloadObj
                 )
+                pendingApproval = result.pendingApproval
             } else {
                 await createEmployee(buildFormData())
             }
 
-            await onSuccess()
+            await onSuccess(pendingApproval)
         } catch (err) {
             setSubmitError(
                 getApiError(

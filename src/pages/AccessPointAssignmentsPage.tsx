@@ -151,10 +151,23 @@ export default function AccessPointAssignmentsPage() {
     setIsLoadingCurrent(true)
     try {
       const details = await getPersonAccessRouteDetails(Number(employeeId))
-      const points = (details.ordered_access_points ??
-        details.access_points ??
-        []) as AccessPointItem[]
-      setCurrentPoints(points)
+      const points = new Map<number, AccessPointItem>()
+      const routes = [
+        details.primary_department_route,
+        ...details.additional_department_routes.map((item) => item.route),
+        ...details.individual_routes,
+      ]
+      for (const route of routes) {
+        for (const step of route?.points ?? []) {
+          points.set(step.access_point_id, {
+            id: step.access_point_id,
+            name: step.access_point_name,
+            point_type: '',
+          })
+        }
+      }
+      for (const point of details.direct_access_points) points.set(point.id, point)
+      setCurrentPoints([...points.values()])
     } catch {
       setCurrentPoints([])
     } finally {

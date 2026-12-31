@@ -5,20 +5,14 @@ import CreateOrganizationPage from '../pages/CreateOrganizationPage'
 import CreateTechAdminPage from '../pages/CreateTechAdminPage'
 import Dashboard from '../pages/Dashboard'
 import DepartmentsPage from '../pages/DepartmentsPage'
-import DepartmentApprovalPage from '../pages/DepartmentApprovalPage'
 import CreateEmployeePage from '../pages/CreateEmployeePage'
-import EmployeeApprovalPage from '../pages/EmployeeApprovalPage'
 import EmployeesPage from '../pages/EmployeesPage'
 import AssignShiftPage from '../pages/AssignShiftPage'
-import ShiftApprovalPage from '../pages/ShiftApprovalPage'
-import ShiftAssignmentApprovalPage from '../pages/ShiftAssignmentApprovalPage'
 import ShiftPage from '../pages/ShiftPage'
-import HolidayApprovalPage from '../pages/HolidayApprovalPage'
 import HolidaysPage from '../pages/HolidaysPage'
 import ChangePasswordPage from '../pages/ChangePasswordPage'
 import AccessPointsPage from '../pages/AccessPointsPage'
 import DepartmentRoutesPage from '../pages/DepartmentRoutesPage'
-import RouteApprovalPage from '../pages/RouteApprovalPage'
 import AccessPointAssignmentsPage from '../pages/AccessPointAssignmentsPage'
 import AccessRoutesOverviewPage from '../pages/AccessRoutesOverviewPage'
 import CameraDevicesPage from '../pages/CameraDevicesPage'
@@ -77,7 +71,7 @@ export const mainRoutes: AppRoute[] = [
 
   {
     path: '/departments/approval',
-    element: <DepartmentApprovalPage />,
+    element: <DepartmentsPage initialTab="approvals" />,
     roles: ['admin'],
   },
 
@@ -94,7 +88,7 @@ export const mainRoutes: AppRoute[] = [
   },
   {
     path: '/employees/approval',
-    element: <EmployeeApprovalPage />,
+    element: <EmployeesPage initialTab="approvals" />,
     roles: ['admin'],
   },
 
@@ -111,12 +105,12 @@ export const mainRoutes: AppRoute[] = [
   },
   {
     path: '/shifts/approval',
-    element: <ShiftApprovalPage />,
+    element: <ShiftPage initialTab="shift-approvals" />,
     roles: ['admin'],
   },
   {
     path: '/shifts/assignments/approval',
-    element: <ShiftAssignmentApprovalPage />,
+    element: <ShiftPage initialTab="assignment-approvals" />,
     roles: ['admin'],
   },
 
@@ -128,7 +122,7 @@ export const mainRoutes: AppRoute[] = [
   },
   {
     path: '/holidays/approval',
-    element: <HolidayApprovalPage />,
+    element: <HolidaysPage initialTab="approvals" />,
     roles: ['admin'],
   },
 
@@ -175,7 +169,7 @@ export const mainRoutes: AppRoute[] = [
   },
   {
     path: '/routes/approval',
-    element: <RouteApprovalPage />,
+    element: <AccessRoutesOverviewPage initialTab="approvals" />,
     roles: ['admin'],
   },
 

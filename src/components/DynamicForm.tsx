@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { validateWithSchema, type FormFieldConfig } from '../formjson/formUtils'
+import { ProfileImageInput } from './ProfileImageInput'
 import {
   orgAdminFormFields,
   orgAdminInitials,
@@ -46,16 +47,47 @@ function FieldGrid({ fields, values, errors, onChange }: FieldGridProps) {
               {field.label}
             </label>
 
-            {field.type === 'file' ? (
+            {field.type === 'file' && field.allowWebcam ? (
+              <ProfileImageInput
+                id={field.name}
+                name={field.name}
+                accept={field.accept}
+                value={
+                  values[field.name] instanceof File
+                    ? (values[field.name] as File)
+                    : null
+                }
+                onChange={(file) => onChange(field.name, file)}
+                hasError={Boolean(fieldError)}
+              />
+            ) : field.type === 'file' ? (
               <input
                 id={field.name}
                 name={field.name}
                 type="file"
+                accept={field.accept}
                 onChange={(e) =>
                   onChange(field.name, e.target.files?.[0] ?? null)
                 }
                 className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm text-[#111827] file:mr-3 file:rounded-md file:border-0 file:bg-[#e9f7f0] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#058c59] outline-none focus:border-[#058c59] focus:ring-2 focus:ring-[#058c59]/15"
               />
+            ) : field.type === 'select' ? (
+              <select
+                id={field.name}
+                name={field.name}
+                value={String(values[field.name] ?? '')}
+                onChange={(e) => onChange(field.name, e.target.value)}
+                className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-[#111827] outline-none focus:ring-2 ${fieldError
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                  : 'border-[#d1d5db] focus:border-[#058c59] focus:ring-[#058c59]/15'
+                  }`}
+              >
+                {field.options?.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             ) : (
               <input
                 id={field.name}

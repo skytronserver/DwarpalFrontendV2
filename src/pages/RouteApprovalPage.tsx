@@ -12,7 +12,17 @@ function getRouteId(item: DepartmentRouteItem): string {
   return raw !== undefined && raw !== null ? String(raw) : ''
 }
 
-export default function RouteApprovalPage() {
+interface RouteApprovalPageProps {
+  embedded?: boolean
+  onApproved?: (message: string) => void
+  onCountChange?: (count: number) => void
+}
+
+export default function RouteApprovalPage({
+  embedded = false,
+  onApproved,
+  onCountChange,
+}: RouteApprovalPageProps) {
   const [routes, setRoutes] = useState<DepartmentRouteItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -28,6 +38,7 @@ export default function RouteApprovalPage() {
     try {
       const list = await getPendingDepartmentRoutes()
       setRoutes(list)
+      onCountChange?.(list.length)
     } catch (err) {
       setError(getApiError(err, 'Failed to load pending department routes.'))
     } finally {
@@ -40,7 +51,10 @@ export default function RouteApprovalPage() {
 
     getPendingDepartmentRoutes()
       .then((list) => {
-        if (!ignore) setRoutes(list)
+        if (!ignore) {
+          setRoutes(list)
+          onCountChange?.(list.length)
+        }
       })
       .catch((err) => {
         if (!ignore) {
@@ -54,7 +68,7 @@ export default function RouteApprovalPage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [onCountChange])
 
   const submitDecision = async (
     routeId: string,
@@ -77,13 +91,20 @@ export default function RouteApprovalPage() {
           ? { action: 'approve' }
           : { action: 'reject', rejection_reason: reason.trim() }
       )
-      setRoutes((prev) => prev.filter((item) => getRouteId(item) !== routeId))
+      setRoutes((prev) => {
+        const next = prev.filter((item) => getRouteId(item) !== routeId)
+        onCountChange?.(next.length)
+        return next
+      })
       setRejectingId(null)
-      setSuccessMessage(
+      const msg =
         action === 'approve'
           ? `Department route #${routeId} approved.`
           : `Department route #${routeId} rejected.`
-      )
+      setSuccessMessage(msg)
+      if (action === 'approve') {
+        onApproved?.(msg)
+      }
     } catch (err) {
       setError(getApiError(err, `Failed to ${action} department route.`))
     } finally {
@@ -92,27 +113,41 @@ export default function RouteApprovalPage() {
   }
 
   return (
-    <div className="w-full p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
-            Department Route Approval
-          </h1>
-          <p className="mt-1 text-xs text-[#6b7280]">
-            Review sequential access point routes submitted by Tech Admin
-          </p>
+    <div className={embedded ? 'w-full space-y-5' : 'w-full p-6 space-y-6'}>
+      {embedded ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={loadRoutes}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
         </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
+              Department Route Approval
+            </h1>
+            <p className="mt-1 text-xs text-[#6b7280]">
+              Review sequential access point routes submitted by Tech Admin
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={loadRoutes}
-          disabled={isLoading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={loadRoutes}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">

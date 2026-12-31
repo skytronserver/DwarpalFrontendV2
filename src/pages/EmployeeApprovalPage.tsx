@@ -44,7 +44,17 @@ function getEmployeeDisplay(emp: EmployeeRecord) {
     return { code, fullName, initials: initials || 'EM' }
 }
 
-export default function EmployeeApprovalPage() {
+interface EmployeeApprovalPageProps {
+    embedded?: boolean
+    onApproved?: (message: string) => void
+    onCountChange?: (count: number) => void
+}
+
+export default function EmployeeApprovalPage({
+    embedded = false,
+    onApproved,
+    onCountChange,
+}: EmployeeApprovalPageProps) {
     const [pendingEmployees, setPendingEmployees] = useState<EmployeeRecord[]>([])
     const [departments, setDepartments] = useState<DepartmentItem[]>([])
     const [sections, setSections] = useState<SectionItem[]>([])
@@ -70,6 +80,7 @@ export default function EmployeeApprovalPage() {
                 getDepartmentsStructure().catch(() => null),
             ])
             setPendingEmployees(pendingList)
+            onCountChange?.(pendingList.length)
             if (structure) {
                 setDepartments(structure.departments ?? [])
                 setSections(structure.sections ?? [])
@@ -92,6 +103,7 @@ export default function EmployeeApprovalPage() {
             .then(([pendingList, structure]) => {
                 if (ignore) return
                 setPendingEmployees(pendingList)
+                onCountChange?.(pendingList.length)
                 if (structure) {
                     setDepartments(structure.departments ?? [])
                     setSections(structure.sections ?? [])
@@ -110,7 +122,7 @@ export default function EmployeeApprovalPage() {
         return () => {
             ignore = true
         }
-    }, [])
+    }, [onCountChange])
 
     const openDetails = async (emp: EmployeeRecord) => {
         setSelectedEmployee(emp)
@@ -146,16 +158,23 @@ export default function EmployeeApprovalPage() {
                     ? { action: 'approve' }
                     : { action: 'reject', rejection_reason: reason }
             )
-            setPendingEmployees((prev) => prev.filter((item) => item.id !== employeeId))
+            setPendingEmployees((prev) => {
+                const next = prev.filter((item) => item.id !== employeeId)
+                onCountChange?.(next.length)
+                return next
+            })
             setRejectingId(null)
             if (selectedEmployee?.id === employeeId) {
                 setSelectedEmployee(null)
             }
-            setSuccessMessage(
+            const msg =
                 action === 'approve'
                     ? 'Employee approved and activated.'
                     : 'Employee rejected.'
-            )
+            setSuccessMessage(msg)
+            if (action === 'approve') {
+                onApproved?.(msg)
+            }
         } catch (err) {
             setError(getApiError(err, `Failed to ${action} employee.`))
         } finally {
@@ -164,27 +183,41 @@ export default function EmployeeApprovalPage() {
     }
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-[22px] font-bold tracking-[-0.4px] text-[#111827]">
-                        Employee Approval
-                    </h1>
-                    <p className="mt-1 text-[13px] text-[#6b7280]">
-                        Review newly created employees and approve or reject their onboarding
-                    </p>
+        <div className={embedded ? 'mt-5 space-y-5' : 'w-full p-6 space-y-6'}>
+            {embedded ? (
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={loadPending}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-4 py-2 text-xs font-semibold text-[#111827] hover:bg-[#f3f5f8] disabled:opacity-60 cursor-pointer"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
                 </div>
+            ) : (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-[22px] font-bold tracking-[-0.4px] text-[#111827]">
+                            Employee Approval
+                        </h1>
+                        <p className="mt-1 text-[13px] text-[#6b7280]">
+                            Review newly created employees and approve or reject their onboarding
+                        </p>
+                    </div>
 
-                <button
-                    type="button"
-                    onClick={loadPending}
-                    disabled={isLoading}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-4 py-2 text-[13px] font-semibold text-[#111827] hover:bg-[#f3f5f8] disabled:opacity-60"
-                >
-                    <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                    Refresh
-                </button>
-            </div>
+                    <button
+                        type="button"
+                        onClick={loadPending}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-4 py-2 text-[13px] font-semibold text-[#111827] hover:bg-[#f3f5f8] disabled:opacity-60 cursor-pointer"
+                    >
+                        <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
+                </div>
+            )}
 
             {error && (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">

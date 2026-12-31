@@ -5,11 +5,15 @@ import {
     deleteHoliday,
     getHolidayById,
     getHolidays,
+    getPendingHolidaySubmissions,
     submitHolidayUpdate,
     submitNewHoliday,
     type HolidayItem,
 } from '../services/holidayService'
 import { getShifts, type ShiftItem } from '../services/shiftService'
+import HolidayApprovalPage from './HolidayApprovalPage'
+
+type HolidayTabKey = 'holidays' | 'approvals'
 
 interface HolidayFormState {
     name: string
@@ -27,10 +31,19 @@ const INITIAL_FORM: HolidayFormState = {
     shift_ids: [],
 }
 
-export default function HolidaysPage() {
+export default function HolidaysPage({
+    initialTab = 'holidays',
+}: {
+    initialTab?: HolidayTabKey
+}) {
     const role = getStoredRole()
     const isHr = role === 'hr'
     const isAdmin = role === 'admin'
+
+    const [activeTab, setActiveTab] = useState<HolidayTabKey>(() =>
+        isAdmin && initialTab === 'approvals' ? 'approvals' : 'holidays'
+    )
+    const [pendingCount, setPendingCount] = useState(0)
 
     const [holidays, setHolidays] = useState<HolidayItem[]>([])
     const [shifts, setShifts] = useState<ShiftItem[]>([])
@@ -70,11 +83,18 @@ export default function HolidaysPage() {
     useEffect(() => {
         let ignore = false
 
-        Promise.all([getHolidays(), getShifts(false).catch(() => [])])
-            .then(([holidayList, shiftList]) => {
+        Promise.all([
+            getHolidays(),
+            getShifts(false).catch(() => []),
+            isAdmin ? getPendingHolidaySubmissions().catch(() => []) : Promise.resolve([]),
+        ])
+            .then(([holidayList, shiftList, pendingList]) => {
                 if (ignore) return
                 setHolidays(holidayList)
                 setShifts(shiftList)
+                if (isAdmin) {
+                    setPendingCount(pendingList.length)
+                }
             })
             .catch((err) => {
                 if (!ignore) setError(getApiError(err, 'Failed to load holidays.'))
@@ -86,7 +106,7 @@ export default function HolidaysPage() {
         return () => {
             ignore = true
         }
-    }, [])
+    }, [isAdmin])
 
     const openViewModal = async (holiday: HolidayItem) => {
         setError('')
@@ -263,15 +283,17 @@ export default function HolidaysPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                        type="button"
-                        onClick={loadHolidays}
-                        disabled={isLoading}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-                    >
-                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                        Refresh
-                    </button>
+                    {activeTab === 'holidays' && (
+                        <button
+                            type="button"
+                            onClick={loadHolidays}
+                            disabled={isLoading}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                        >
+                            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                            Refresh
+                        </button>
+                    )}
 
                     {isHr && (
                         <button
@@ -283,8 +305,45 @@ export default function HolidaysPage() {
                             Create Holiday
                         </button>
                     )}
+
+                    {isAdmin && (
+                        <div className="inline-flex rounded-lg border border-[#e5e7eb] bg-white p-1">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('holidays')}
+                                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'holidays'
+                                    ? 'bg-[#e9f7f0] text-[#058c59]'
+                                    : 'text-[#6b7280] hover:text-[#111827]'
+                                    }`}
+                            >
+                                Holidays ({holidays.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('approvals')}
+                                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'approvals'
+                                    ? 'bg-[#e9f7f0] text-[#058c59]'
+                                    : 'text-[#6b7280] hover:text-[#111827]'
+                                    }`}
+                            >
+                                Pending Approvals ({pendingCount})
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
+
+            {isAdmin && activeTab === 'approvals' ? (
+                <HolidayApprovalPage
+                    embedded
+                    onCountChange={setPendingCount}
+                    onApproved={(msg) => {
+                        setSuccessMessage(msg)
+                        void loadHolidays()
+                    }}
+                />
+            ) : (
+                <>
 
             {error && (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
@@ -626,6 +685,8 @@ export default function HolidaysPage() {
                         </form>
                     </div>
                 </div>
+            )}
+                </>
             )}
         </div>
     )

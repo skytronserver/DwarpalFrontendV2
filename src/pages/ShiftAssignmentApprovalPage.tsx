@@ -106,7 +106,17 @@ function ApprovalEmployeeCards({
   )
 }
 
-export default function ShiftAssignmentApprovalPage() {
+interface ShiftAssignmentApprovalPageProps {
+  embedded?: boolean
+  onApproved?: (message: string) => void
+  onCountChange?: (count: number) => void
+}
+
+export default function ShiftAssignmentApprovalPage({
+  embedded = false,
+  onApproved,
+  onCountChange,
+}: ShiftAssignmentApprovalPageProps) {
   const [submissions, setSubmissions] = useState<PendingShiftAssignmentSubmission[]>([])
   const [updateRequests, setUpdateRequests] = useState<PendingShiftUpdateRequest[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -127,6 +137,7 @@ export default function ShiftAssignmentApprovalPage() {
       ])
       setSubmissions(assignList)
       setUpdateRequests(updateList)
+      onCountChange?.(assignList.length + updateList.length)
     } catch (err) {
       setError(getApiError(err, 'Failed to load pending shift assignments.'))
     } finally {
@@ -145,6 +156,7 @@ export default function ShiftAssignmentApprovalPage() {
         if (ignore) return
         setSubmissions(assignList)
         setUpdateRequests(updateList)
+        onCountChange?.(assignList.length + updateList.length)
       })
       .catch((err) => {
         if (!ignore) {
@@ -158,7 +170,7 @@ export default function ShiftAssignmentApprovalPage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [onCountChange])
 
   const submitDecision = async (
     kind: 'assign' | 'update',
@@ -189,24 +201,34 @@ export default function ShiftAssignmentApprovalPage() {
     try {
       if (kind === 'update') {
         await reviewShiftUpdateRequest(id.trim(), payload)
-        setUpdateRequests((prev) =>
-          prev.filter((item) => getUpdateId(item) !== id.trim())
-        )
-        setSuccessMessage(
+        setUpdateRequests((prev) => {
+          const next = prev.filter((item) => getUpdateId(item) !== id.trim())
+          onCountChange?.(submissions.length + next.length)
+          return next
+        })
+        const msg =
           action === 'approve'
             ? `Shift change request #${id} approved.`
             : `Shift change request #${id} rejected.`
-        )
+        setSuccessMessage(msg)
+        if (action === 'approve') {
+          onApproved?.(msg)
+        }
       } else {
         await reviewShiftAssignmentSubmission(id.trim(), payload)
-        setSubmissions((prev) =>
-          prev.filter((item) => getSubmissionId(item) !== id.trim())
-        )
-        setSuccessMessage(
+        setSubmissions((prev) => {
+          const next = prev.filter((item) => getSubmissionId(item) !== id.trim())
+          onCountChange?.(next.length + updateRequests.length)
+          return next
+        })
+        const msg =
           action === 'approve'
             ? `Shift assignment #${id} approved.`
             : `Shift assignment #${id} rejected.`
-        )
+        setSuccessMessage(msg)
+        if (action === 'approve') {
+          onApproved?.(msg)
+        }
       }
       setRejectingKey(null)
     } catch (err) {
@@ -219,27 +241,41 @@ export default function ShiftAssignmentApprovalPage() {
   const totalCount = submissions.length + updateRequests.length
 
   return (
-    <div className="w-full p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
-            Shift Assignment Approval
-          </h1>
-          <p className="mt-1 text-xs text-[#6b7280]">
-            Approve or reject HR shift assignments and shift change requests
-          </p>
+    <div className={embedded ? 'w-full space-y-5' : 'w-full p-6 space-y-6'}>
+      {embedded ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={loadAll}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
         </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
+              Shift Assignment Approval
+            </h1>
+            <p className="mt-1 text-xs text-[#6b7280]">
+              Approve or reject HR shift assignments and shift change requests
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={loadAll}
-          disabled={isLoading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={loadAll}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">

@@ -1,16 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Briefcase, Building2, Layers, Plus, Send, Trash2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { getApiError, getStoredRole } from '../services/api'
 import {
+  getAdminPendingTasks,
   getDepartmentsStructure,
   submitDepartmentSetup,
   type DepartmentItem,
   type DesignationItem,
   type SectionItem,
 } from '../services/departmentService'
+import DepartmentApprovalPage from './DepartmentApprovalPage'
 
-type TabKey = 'approved' | 'setup'
+type TabKey = 'approved' | 'setup' | 'approvals'
 
 function updateItemAt<T>(
   list: T[],
@@ -30,14 +32,24 @@ function createKey(name: string, prefix: string): string {
   return slug ? `${prefix}_${slug}` : ''
 }
 
-export default function DepartmentsPage() {
+export default function DepartmentsPage({
+  initialTab = 'approved',
+}: {
+  initialTab?: TabKey
+}) {
   const location = useLocation()
   const routeMessage =
     (location.state as { message?: string } | null)?.message ?? ''
   const role = getStoredRole()
   const isHr = role === 'hr'
+  const isAdmin = role === 'admin'
 
-  const [activeTab, setActiveTab] = useState<TabKey>('approved')
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    if (initialTab === 'approvals' && isAdmin) return 'approvals'
+    if (initialTab === 'setup' && isHr) return 'setup'
+    return 'approved'
+  })
+  const [pendingCount, setPendingCount] = useState(0)
 
   const [approvedDepartments, setApprovedDepartments] = useState<
     DepartmentItem[]
@@ -58,15 +70,33 @@ export default function DepartmentsPage() {
   const [sections, setSections] = useState<SectionItem[]>([])
   const [designations, setDesignations] = useState<DesignationItem[]>([])
 
+  const reloadStructure = useCallback(() => {
+    getDepartmentsStructure()
+      .then((res) => {
+        setApprovedDepartments(res.departments ?? [])
+        setApprovedSections(res.sections ?? [])
+        setApprovedDesignations(res.designations ?? [])
+      })
+      .catch((err) => {
+        setError(getApiError(err, 'Failed to load approved structure.'))
+      })
+  }, [])
+
   useEffect(() => {
     let ignore = false
 
-    getDepartmentsStructure()
-      .then((res) => {
+    Promise.all([
+      getDepartmentsStructure(),
+      isAdmin ? getAdminPendingTasks().catch(() => []) : Promise.resolve([]),
+    ])
+      .then(([res, pendingList]) => {
         if (ignore) return
         setApprovedDepartments(res.departments ?? [])
         setApprovedSections(res.sections ?? [])
         setApprovedDesignations(res.designations ?? [])
+        if (isAdmin) {
+          setPendingCount(pendingList.length)
+        }
       })
       .catch((err) => {
         if (!ignore) {
@@ -80,7 +110,7 @@ export default function DepartmentsPage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [isAdmin])
 
   const handleSubmitSetup = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -193,7 +223,7 @@ export default function DepartmentsPage() {
           </p>
         </div>
 
-        {isHr && (
+        {(isHr || isAdmin) && (
           <div className="inline-flex rounded-lg border border-[#e5e7eb] bg-white p-1">
             <button
               type="button"
@@ -205,16 +235,30 @@ export default function DepartmentsPage() {
             >
               Approved Structure
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('setup')}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'setup'
-                ? 'bg-[#e9f7f0] text-[#058c59]'
-                : 'text-[#6b7280] hover:text-[#111827]'
-                }`}
-            >
-              Submit / Update Setup
-            </button>
+            {isHr && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('setup')}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'setup'
+                  ? 'bg-[#e9f7f0] text-[#058c59]'
+                  : 'text-[#6b7280] hover:text-[#111827]'
+                  }`}
+              >
+                Submit / Update Setup
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('approvals')}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'approvals'
+                  ? 'bg-[#e9f7f0] text-[#058c59]'
+                  : 'text-[#6b7280] hover:text-[#111827]'
+                  }`}
+              >
+                Pending Approvals ({pendingCount})
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -676,6 +720,18 @@ export default function DepartmentsPage() {
             </button>
           </div>
         </form>
+      )}
+
+      {/* Tab 3: Admin Pending Setup Approvals */}
+      {isAdmin && activeTab === 'approvals' && (
+        <DepartmentApprovalPage
+          embedded
+          onCountChange={setPendingCount}
+          onApproved={(msg) => {
+            setSuccessMessage(msg)
+            reloadStructure()
+          }}
+        />
       )}
     </div>
   )

@@ -1,10 +1,18 @@
 import * as Yup from 'yup'
 
+export interface FormFieldOption {
+  label: string
+  value: string
+}
+
 export interface FormFieldConfig {
   name: string
   type: string
   label: string
   placeholder?: string
+  options?: FormFieldOption[]
+  accept?: string
+  allowWebcam?: boolean
   fullWidth?: boolean
   validation?: Yup.AnySchema
 }

@@ -1,6 +1,14 @@
 import * as Yup from 'yup'
 import { buildValidationSchema, type FormFieldConfig } from './formUtils'
 
+export const staffIdTypeOptions = [
+    { label: 'Aadhaar', value: 'AADHAAR' },
+    { label: 'PAN', value: 'PAN' },
+    { label: 'Driving Licence', value: 'DRIVING_LICENCE' },
+    { label: 'Passport', value: 'PASSPORT' },
+    { label: 'Voter ID', value: 'VOTER_ID' },
+]
+
 export const staffInitials = {
     first_name: '',
     last_name: '',
@@ -69,10 +77,12 @@ export const staffFormFields: Record<string, FormFieldConfig> = {
     },
     id_type: {
         name: 'id_type',
-        type: 'text',
+        type: 'select',
         label: 'ID Type',
-        placeholder: 'PAN',
-        validation: Yup.string().trim().required('ID Type is required'),
+        options: staffIdTypeOptions,
+        validation: Yup.string()
+            .oneOf(['AADHAAR', 'PAN', 'DRIVING_LICENCE', 'PASSPORT', 'VOTER_ID'])
+            .required('ID Type is required'),
     },
     id_verification_number: {
         name: 'id_verification_number',
@@ -87,6 +97,8 @@ export const staffFormFields: Record<string, FormFieldConfig> = {
         name: 'profile_image',
         type: 'file',
         label: 'Profile Image',
+        accept: 'image/*',
+        allowWebcam: true,
         validation: Yup.mixed().nullable(),
     },
     id_verification_file: {

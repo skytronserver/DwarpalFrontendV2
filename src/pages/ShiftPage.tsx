@@ -2,6 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Clock, Plus, RefreshCw, X } from 'lucide-react'
 import { getApiError, getStoredRole } from '../services/api'
 import {
+    getPendingShiftAssignmentSubmissions,
+    getPendingShiftSubmissions,
+    getPendingShiftUpdateRequests,
     getShiftById,
     getShiftEmployees,
     getShifts,
@@ -10,6 +13,10 @@ import {
     type ShiftItem,
     type ShiftType,
 } from '../services/shiftService'
+import ShiftApprovalPage from './ShiftApprovalPage'
+import ShiftAssignmentApprovalPage from './ShiftAssignmentApprovalPage'
+
+type ShiftTabKey = 'shifts' | 'shift-approvals' | 'assignment-approvals'
 
 const WEEK_DAYS = [
     { value: 'monday', label: 'Mon' },
@@ -51,8 +58,20 @@ const INITIAL_FORM: ShiftFormState = {
     end_date: '',
 }
 
-export default function ShiftsPage() {
-    const isHr = getStoredRole() === 'hr'
+export default function ShiftsPage({
+    initialTab = 'shifts',
+}: {
+    initialTab?: ShiftTabKey
+}) {
+    const role = getStoredRole()
+    const isHr = role === 'hr'
+    const isAdmin = role === 'admin'
+
+    const [activeTab, setActiveTab] = useState<ShiftTabKey>(() =>
+        isAdmin ? initialTab : 'shifts'
+    )
+    const [shiftApprovalCount, setShiftApprovalCount] = useState(0)
+    const [assignmentApprovalCount, setAssignmentApprovalCount] = useState(0)
 
     const [shifts, setShifts] = useState<ShiftItem[]>([])
     const [includeInactive, setIncludeInactive] = useState(false)
@@ -89,9 +108,23 @@ export default function ShiftsPage() {
     useEffect(() => {
         let ignore = false
 
-        getShifts(includeInactive)
-            .then((list) => {
-                if (!ignore) setShifts(list)
+        Promise.all([
+            getShifts(includeInactive),
+            isAdmin ? getPendingShiftSubmissions().catch(() => []) : Promise.resolve([]),
+            isAdmin
+                ? getPendingShiftAssignmentSubmissions().catch(() => [])
+                : Promise.resolve([]),
+            isAdmin
+                ? getPendingShiftUpdateRequests().catch(() => [])
+                : Promise.resolve([]),
+        ])
+            .then(([list, shiftSubs, assignSubs, updateReqs]) => {
+                if (ignore) return
+                setShifts(list)
+                if (isAdmin) {
+                    setShiftApprovalCount(shiftSubs.length)
+                    setAssignmentApprovalCount(assignSubs.length + updateReqs.length)
+                }
             })
             .catch((err) => {
                 if (!ignore) setError(getApiError(err, 'Failed to load shifts.'))
@@ -103,7 +136,7 @@ export default function ShiftsPage() {
         return () => {
             ignore = true
         }
-    }, [includeInactive])
+    }, [includeInactive, isAdmin])
 
     const openViewModal = async (shift: ShiftItem) => {
         setError('')
@@ -311,15 +344,17 @@ export default function ShiftsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                        type="button"
-                        onClick={() => loadShifts(includeInactive)}
-                        disabled={isLoading}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-                    >
-                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                        Refresh
-                    </button>
+                    {activeTab === 'shifts' && (
+                        <button
+                            type="button"
+                            onClick={() => loadShifts(includeInactive)}
+                            disabled={isLoading}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                        >
+                            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                            Refresh
+                        </button>
+                    )}
 
                     {isHr && (
                         <button
@@ -331,8 +366,64 @@ export default function ShiftsPage() {
                             Create Shift
                         </button>
                     )}
+
+                    {isAdmin && (
+                        <div className="inline-flex flex-wrap rounded-lg border border-[#e5e7eb] bg-white p-1">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('shifts')}
+                                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'shifts'
+                                    ? 'bg-[#e9f7f0] text-[#058c59]'
+                                    : 'text-[#6b7280] hover:text-[#111827]'
+                                    }`}
+                            >
+                                Shifts ({shifts.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('shift-approvals')}
+                                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'shift-approvals'
+                                    ? 'bg-[#e9f7f0] text-[#058c59]'
+                                    : 'text-[#6b7280] hover:text-[#111827]'
+                                    }`}
+                            >
+                                Shift Approvals ({shiftApprovalCount})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('assignment-approvals')}
+                                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'assignment-approvals'
+                                    ? 'bg-[#e9f7f0] text-[#058c59]'
+                                    : 'text-[#6b7280] hover:text-[#111827]'
+                                    }`}
+                            >
+                                Assignment Approvals ({assignmentApprovalCount})
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
+
+            {isAdmin && activeTab === 'shift-approvals' ? (
+                <ShiftApprovalPage
+                    embedded
+                    onCountChange={setShiftApprovalCount}
+                    onApproved={(msg) => {
+                        setSuccessMessage(msg)
+                        void loadShifts(includeInactive)
+                    }}
+                />
+            ) : isAdmin && activeTab === 'assignment-approvals' ? (
+                <ShiftAssignmentApprovalPage
+                    embedded
+                    onCountChange={setAssignmentApprovalCount}
+                    onApproved={(msg) => {
+                        setSuccessMessage(msg)
+                        void loadShifts(includeInactive)
+                    }}
+                />
+            ) : (
+                <>
 
             {error && (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
@@ -750,6 +841,8 @@ export default function ShiftsPage() {
                         </form>
                     </div>
                 </div>
+            )}
+                </>
             )}
         </div>
     )

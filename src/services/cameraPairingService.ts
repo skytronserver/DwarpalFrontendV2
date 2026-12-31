@@ -1,23 +1,55 @@
 import { api } from './api'
 
-export type CameraDirection = 'ENTRY' | 'EXIT'
-
-export type ScannerPointType =
-  | 'other'
-  | 'main_entry'
-  | 'main_exit'
-  | 'stairs_gate'
-  | 'floor_gate'
-  | 'department_gate'
+export type CameraDirection = 'ENTRY' | 'EXIT' | 'DEVICE'
 
 export interface CreateScannerLinkRequest {
   name: string
   direction: CameraDirection
-  point_type: ScannerPointType | string
   description: string
 }
 
+export interface ScannerLinksItem {
+  access_point_id: number
+  access_point_name: string
+  point_type?: string
+  description?: string
+  is_active?: boolean
+  entry_id: string | null
+  exit_id: string | null
+  device_id: string | null
+}
+
+export interface ScannerLinksResponse {
+  results?: ScannerLinksItem[]
+}
+
+export interface DeviceHistoryItem {
+  access_point_id: number
+  access_point_name: string
+  direction: string
+  name: string
+  description?: string
+  unique_id?: string | null
+  hardware_or_browser_id?: string | null
+  paired_at?: string | null
+  mac_address?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  status: string
+  device_token?: string | null
+  unpaired_at?: string | null
+  unpaired_by_id?: number | null
+}
+
+export interface DeviceHistoryResponse {
+  paired_devices: DeviceHistoryItem[]
+  unpaired_devices: DeviceHistoryItem[]
+}
+
 export interface CreatedScannerLinkResult {
+  accessPointId: number
+  name: string
+  direction: CameraDirection
   generatedUrl: string
   openPath?: string
   pairing?: StoredCameraPairing
@@ -26,6 +58,7 @@ export interface CreatedScannerLinkResult {
 
 export interface CameraPairingBindingSummary {
   id?: number
+  unique_id?: string
   binding_id?: number
   device_id?: number
   device_name?: string
@@ -44,6 +77,7 @@ export interface CameraPairingBindingSummary {
 
 export interface CameraPairingStatusResponse {
   access_point_id: number
+  unique_id?: string
   paired: boolean
   device_name: string
   expires_at: string
@@ -71,6 +105,7 @@ export interface CameraPairingStatusResponse {
 
 export interface CameraBindingRow {
   deviceId?: number
+  uniqueId?: string
   deviceIdentifier?: string
   bindingId?: number
   deviceName: string
@@ -107,9 +142,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function normalizeCameraDirection(value: unknown): CameraDirection {
-  return typeof value === 'string' && value.trim().toUpperCase() === 'EXIT'
-    ? 'EXIT'
-    : 'ENTRY'
+  const normalized =
+    typeof value === 'string' ? value.trim().toUpperCase() : ''
+  if (normalized === 'EXIT') return 'EXIT'
+  if (normalized === 'DEVICE') return 'DEVICE'
+  return 'ENTRY'
 }
 
 export async function getCameraPairingStatus(
@@ -121,11 +158,33 @@ export async function getCameraPairingStatus(
   return data
 }
 
+export async function getCameraScannerLinks(
+  accessPointId?: number
+): Promise<ScannerLinksItem[]> {
+  const { data } = await api.get<ScannerLinksResponse | ScannerLinksItem[]>(
+    '/biometrics/camera/scanner-links/',
+    accessPointId !== undefined
+      ? { params: { access_point_id: accessPointId } }
+      : undefined
+  )
+  if (Array.isArray(data)) return data
+  return Array.isArray(data?.results) ? data.results : []
+}
+
+export function buildScannerPathFromUniqueId(uniqueId: string): string {
+  return `/camera-verification/${encodeURIComponent(uniqueId.trim())}`
+}
+
+export function buildScannerUrlFromUniqueId(uniqueId: string): string {
+  return `${window.location.origin}${buildScannerPathFromUniqueId(uniqueId)}`
+}
+
 export async function createCameraScannerLink(
+  accessPointId: number,
   payload: CreateScannerLinkRequest
 ): Promise<unknown> {
   const { data } = await api.post<unknown>(
-    '/biometrics/camera/scanner-links/create/',
+    `/biometrics/camera/scanner-links/${accessPointId}/create/`,
     payload
   )
   return data
@@ -190,6 +249,8 @@ export function parseScannerLinkResponse(
     data.binding_id ?? bindingObj?.binding_id ?? bindingObj?.id
   )
 
+  const uniqueId = readFirstNonEmptyString(data, ['unique_id', 'uniqueId'])
+
   const pairing: StoredCameraPairing | undefined =
     accessPointId !== undefined && cameraToken
       ? {
@@ -214,9 +275,12 @@ export function parseScannerLinkResponse(
     'qr_payload',
   ])
 
-  const computedPath = pairing
-    ? buildCameraVerificationPath(pairing)
+  const uniqueIdPath = uniqueId
+    ? buildScannerPathFromUniqueId(uniqueId)
     : undefined
+
+  const computedPath =
+    uniqueIdPath ?? (pairing ? buildCameraVerificationPath(pairing) : undefined)
 
   let generatedUrl = rawUrl ?? ''
   let openPath = computedPath
@@ -241,11 +305,14 @@ export function parseScannerLinkResponse(
 
   if (!generatedUrl) {
     throw new Error(
-      'Scanner link response did not include a URL or camera token.'
+      'Scanner link response did not include a unique ID, URL, or camera token.'
     )
   }
 
   return {
+    accessPointId: accessPointId ?? fallbackAccessPointId ?? 0,
+    name: deviceName,
+    direction,
     generatedUrl,
     openPath,
     pairing,
@@ -359,8 +426,13 @@ export function extractCameraBindingRows(
           : typeof status.direction === 'string'
             ? status.direction
             : ''
+      const uniqueId =
+        typeof item.unique_id === 'string' && item.unique_id.trim()
+          ? item.unique_id.trim()
+          : undefined
       rows.push({
         deviceId,
+        uniqueId,
         deviceIdentifier:
           rawIdentifier !== undefined && rawIdentifier !== null
             ? String(rawIdentifier)
@@ -398,8 +470,13 @@ export function extractCameraBindingRows(
     )
     const rawIdentifier =
       deviceObj?.device_id ?? status.device_id ?? deviceId
+    const uniqueId =
+      typeof status.unique_id === 'string' && status.unique_id.trim()
+        ? status.unique_id.trim()
+        : undefined
     rows.push({
       deviceId,
+      uniqueId,
       deviceIdentifier:
         rawIdentifier !== undefined && rawIdentifier !== null
           ? String(rawIdentifier)
@@ -515,6 +592,36 @@ export async function unpairCamera(
   const { data } = await api.post<unknown>(
     `/biometrics/devices/${deviceId}/unpair/`,
     payload
+  )
+  return data
+}
+
+export async function getCameraDeviceHistory(
+  accessPointId?: number
+): Promise<DeviceHistoryResponse> {
+  const { data } = await api.get<DeviceHistoryResponse>(
+    '/biometrics/camera/device-history/',
+    accessPointId !== undefined
+      ? { params: { access_point_id: accessPointId } }
+      : undefined
+  )
+  return {
+    paired_devices: Array.isArray(data?.paired_devices)
+      ? data.paired_devices
+      : [],
+    unpaired_devices: Array.isArray(data?.unpaired_devices)
+      ? data.unpaired_devices
+      : [],
+  }
+}
+
+export async function unpairAccessPointDevice(
+  accessPointId: number,
+  deviceToken: string
+): Promise<{ success?: boolean; message?: string }> {
+  const { data } = await api.post<{ success?: boolean; message?: string }>(
+    `/biometrics/camera/access-point/${accessPointId}/unpair/${encodeURIComponent(deviceToken.trim())}/`,
+    {}
   )
   return data
 }

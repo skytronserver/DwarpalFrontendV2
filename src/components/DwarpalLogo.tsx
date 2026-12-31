@@ -36,6 +36,25 @@ export function DwarpalEmblem(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+interface DwarpalNavBrandProps {
+  className?: string
+}
+
+export function DwarpalNavBrand({ className = '' }: DwarpalNavBrandProps) {
+  return (
+    <div
+      className={`flex h-16 shrink-0 items-center gap-2.5 bg-[#055e3c] px-3.5 sm:w-64 sm:gap-3 sm:px-5 ${className}`}
+    >
+      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/12 sm:h-9 sm:w-9">
+        <DwarpalEmblem className="h-5 w-5" />
+      </div>
+      <span className="text-sm font-bold tracking-wider text-white sm:text-[15px]">
+        DWARPAL
+      </span>
+    </div>
+  )
+}
+
 export function DwarpalBrandPanel() {
   return (
     <div className="dwarpal-grid-bg relative flex flex-col items-center justify-center px-8 py-12 md:py-16 text-center select-none overflow-hidden">

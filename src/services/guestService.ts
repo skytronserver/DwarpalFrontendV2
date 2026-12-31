@@ -7,6 +7,10 @@ export interface GuestInput {
   visit_start_at: string
   visit_end_at: string
   reason: string
+  department_ids: number[]
+  address?: string
+  company?: string
+  designation?: string
 }
 
 export interface GuestVisitChange {
@@ -32,6 +36,8 @@ export interface GuestInvitation {
   address?: string
   company?: string
   designation?: string
+  department_ids?: number[]
+  departments?: Array<number | string | { id: number; name: string }>
   visit_start_at: string
   visit_end_at: string
   reason: string
@@ -52,6 +58,10 @@ export interface PendingGuestInvitation {
     company?: string
     designation?: string
   }
+  department_name?: string
+  department?: number | string | { id?: number; name: string }
+  department_ids?: number[]
+  departments?: Array<number | string | { id: number; name: string }>
   visit_start_at: string
   visit_end_at: string
   reason: string
@@ -76,25 +86,8 @@ export interface PendingGuestChange {
   created_at?: string
 }
 
-export async function createGuestInvitations(
-  guests: GuestInput[],
-  guestImages: (File | null | undefined)[] = [],
-) {
-  const formData = new FormData()
-  guests.forEach((guest, index) => {
-    formData.append(`guests[${index}]full_name`, guest.full_name)
-    formData.append(`guests[${index}]phone_number`, guest.phone_number)
-    formData.append(`guests[${index}]password`, guest.password)
-    formData.append(`guests[${index}]visit_start_at`, guest.visit_start_at)
-    formData.append(`guests[${index}]visit_end_at`, guest.visit_end_at)
-    formData.append(`guests[${index}]reason`, guest.reason)
-    const image = guestImages[index]
-    if (image) {
-      formData.append(`guests[${index}]guest_image`, image)
-    }
-  })
-
-  const { data } = await api.post('/guests/invitations/create/', formData)
+export async function createGuestInvitations(guests: GuestInput[]) {
+  const { data } = await api.post('/guests/invitations/create/', { guests })
   return data
 }
 

@@ -11,11 +11,15 @@ import {
 import { getApiError, getStoredRole } from '../services/api'
 import {
   getAccessRoutesOverview,
+  getPendingDepartmentRoutes,
   getPersonAccessRouteDetails,
   type AccessPointItem,
   type AccessRoutesOverviewResponse,
   type PersonAccessRouteDetails,
 } from '../services/techAdminService'
+import RouteApprovalPage from './RouteApprovalPage'
+
+type RouteTabKey = 'overview' | 'approvals'
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -39,12 +43,22 @@ function getDisplayName(details: PersonAccessRouteDetails): string {
   return full || `User #${details.id ?? userObj?.id ?? ''}`
 }
 
-export default function AccessRoutesOverviewPage() {
+export default function AccessRoutesOverviewPage({
+  initialTab = 'overview',
+}: {
+  initialTab?: RouteTabKey
+}) {
   const role = getStoredRole()
+  const isAdmin = role === 'admin'
   const isAuthorized = role === 'admin' || role === 'techadmin'
+  const [activeTab, setActiveTab] = useState<RouteTabKey>(() =>
+    isAdmin && initialTab === 'approvals' ? 'approvals' : 'overview'
+  )
+  const [pendingCount, setPendingCount] = useState(0)
   const [overview, setOverview] = useState<AccessRoutesOverviewResponse | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(isAuthorized)
   const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
 
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null)
   const [details, setDetails] = useState<PersonAccessRouteDetails | null>(null)
@@ -66,15 +80,21 @@ export default function AccessRoutesOverviewPage() {
 
   useEffect(() => {
     if (!isAuthorized) {
-      setIsLoading(false)
       return
     }
 
     let ignore = false
 
-    getAccessRoutesOverview()
-      .then((data) => {
-        if (!ignore) setOverview(data)
+    Promise.all([
+      getAccessRoutesOverview(),
+      isAdmin ? getPendingDepartmentRoutes().catch(() => []) : Promise.resolve([]),
+    ])
+      .then(([data, pendingList]) => {
+        if (ignore) return
+        setOverview(data)
+        if (isAdmin) {
+          setPendingCount(pendingList.length)
+        }
       })
       .catch((err) => {
         if (!ignore) {
@@ -88,7 +108,7 @@ export default function AccessRoutesOverviewPage() {
     return () => {
       ignore = true
     }
-  }, [isAuthorized])
+  }, [isAuthorized, isAdmin])
 
   const handleSelectUser = async (userId: number) => {
     setSelectedUserId(userId)
@@ -133,16 +153,53 @@ export default function AccessRoutesOverviewPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadOverview}
-          disabled={isLoading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {activeTab === 'overview' && (
+            <button
+              type="button"
+              onClick={loadOverview}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          )}
+
+          {isAdmin && (
+            <div className="inline-flex rounded-lg border border-[#e5e7eb] bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  activeTab === 'overview'
+                    ? 'bg-[#e9f7f0] text-[#058c59]'
+                    : 'text-[#6b7280] hover:text-[#111827]'
+                }`}
+              >
+                Routes Overview
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('approvals')}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  activeTab === 'approvals'
+                    ? 'bg-[#e9f7f0] text-[#058c59]'
+                    : 'text-[#6b7280] hover:text-[#111827]'
+                }`}
+              >
+                Route Approvals ({pendingCount})
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+
+      {successMessage && activeTab === 'overview' && (
+        <div className="rounded-lg border border-[#058c59]/25 bg-[#e9f7f0] px-4 py-3 text-xs font-medium text-[#055e3c]">
+          {successMessage}
+        </div>
+      )}
 
       {!isAuthorized && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
@@ -162,7 +219,18 @@ export default function AccessRoutesOverviewPage() {
         </div>
       )}
 
-      {isAuthorized && (
+      {isAuthorized && isAdmin && activeTab === 'approvals' && (
+        <RouteApprovalPage
+          embedded
+          onCountChange={setPendingCount}
+          onApproved={(msg) => {
+            setSuccessMessage(msg)
+            void loadOverview()
+          }}
+        />
+      )}
+
+      {isAuthorized && activeTab === 'overview' && (
         <>
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

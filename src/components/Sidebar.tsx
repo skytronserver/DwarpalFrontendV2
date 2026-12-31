@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   CalendarCheck,
   CalendarDays,
-  CheckCircle2,
   Clock,
   LayoutDashboard,
   PlusCircle,
@@ -18,7 +17,6 @@ import {
   CalendarOff,
 } from 'lucide-react'
 import { getStoredRole, type UserRole } from '../services/api'
-import { DwarpalEmblem } from './DwarpalLogo'
 
 interface SidebarProps {
   desktopOpen: boolean
@@ -30,7 +28,7 @@ interface MenuItem {
   label: string
   path: string
   icon: typeof LayoutDashboard
-  section: 'Overview' | 'Management' | 'Approvals' | 'Create New'
+  section: 'Overview' | 'Management' | 'Create New'
   roles: UserRole[]
 }
 
@@ -90,14 +88,6 @@ const menuItems: MenuItem[] = [
     roles: ['hr', 'admin'],
   },
 
-  {
-    label: 'Setup Approval',
-    path: '/departments/approval',
-    icon: CheckCircle2,
-    section: 'Approvals',
-    roles: ['admin'],
-  },
-
   // Employee links
   {
     label: 'Employees',
@@ -112,13 +102,6 @@ const menuItems: MenuItem[] = [
     icon: UserPlus,
     section: 'Create New',
     roles: ['hr'],
-  },
-  {
-    label: 'Employee Approval',
-    path: '/employees/approval',
-    icon: UserCheck,
-    section: 'Approvals',
-    roles: ['admin'],
   },
   // Shift links
   {
@@ -135,20 +118,6 @@ const menuItems: MenuItem[] = [
     section: 'Create New',
     roles: ['hr'],
   },
-  {
-    label: 'Shift Approval',
-    path: '/shifts/approval',
-    icon: CheckCircle2,
-    section: 'Approvals',
-    roles: ['admin'],
-  },
-  {
-    label: 'Assignment Approval',
-    path: '/shifts/assignments/approval',
-    icon: UserCheck,
-    section: 'Approvals',
-    roles: ['admin'],
-  },
 
   // Holiday links
   {
@@ -157,13 +126,6 @@ const menuItems: MenuItem[] = [
     icon: CalendarDays,
     section: 'Management',
     roles: ['hr', 'admin'],
-  },
-  {
-    label: 'Holiday Approval',
-    path: '/holidays/approval',
-    icon: CheckCircle2,
-    section: 'Approvals',
-    roles: ['admin'],
   },
   {
     label: 'Guests',
@@ -176,7 +138,7 @@ const menuItems: MenuItem[] = [
     label: 'Guest Approvals',
     path: '/guests/approval',
     icon: UserCheck,
-    section: 'Approvals',
+    section: 'Management',
     roles: ['admin'],
   },
 
@@ -209,13 +171,6 @@ const menuItems: MenuItem[] = [
     icon: Route,
     section: 'Management',
     roles: ['techadmin'],
-  },
-  {
-    label: 'Route Approval',
-    path: '/routes/approval',
-    icon: Route,
-    section: 'Approvals',
-    roles: ['admin'],
   },
 
   {
@@ -250,7 +205,7 @@ const menuItems: MenuItem[] = [
     label: 'Leave Approvals',
     path: '/leave-approvals',
     icon: CalendarOff,
-    section: 'Approvals',
+    section: 'Management',
     roles: ['admin'],
   },
   {
@@ -264,7 +219,7 @@ const menuItems: MenuItem[] = [
     label: 'Dept. Authorization Approval',
     path: '/department-authorizations/approval',
     icon: Building2,
-    section: 'Approvals',
+    section: 'Management',
     roles: ['admin'],
   },
 
@@ -284,39 +239,32 @@ export default function Sidebar({
   const role = getStoredRole()
   const visibleItems = menuItems.filter((item) => item.roles.includes(role))
   const sections: Array<{
-    name: 'Overview' | 'Management' | 'Approvals' | 'Create New'
+    name: 'Overview' | 'Management' | 'Create New'
     label: string
   }> = [
-    { name: 'Create New', label: 'Create New' },
-    { name: 'Overview', label: 'Overview' },
-    { name: 'Management', label: 'Management' },
-    { name: 'Approvals', label: 'Approvals' },
-  ]
+      { name: 'Create New', label: 'Create New' },
+      { name: 'Overview', label: 'Overview' },
+      { name: 'Management', label: 'Management' },
+    ]
 
   return (
     <>
       {mobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-30 bg-black/30 lg:hidden"
+          className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/30 lg:hidden"
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 flex-col border-r border-[#e5e7eb] bg-white transition-all duration-200 lg:static ${mobileOpen ? 'translate-x-0' : '-translate-x-full'
-          } ${desktopOpen ? 'lg:translate-x-0' : 'lg:hidden'}`}
+        className={`fixed top-16 bottom-0 left-0 z-40 flex shrink-0 flex-col overflow-hidden bg-white transition-[transform,width,visibility] duration-200 lg:static lg:h-full ${mobileOpen ? 'w-64 translate-x-0 border-r border-[#e5e7eb]' : 'w-64 -translate-x-full border-r border-[#e5e7eb]'
+          } ${desktopOpen
+            ? 'lg:w-64 lg:translate-x-0 lg:border-r lg:border-[#e5e7eb] lg:visible'
+            : 'lg:w-0 lg:-translate-x-full lg:border-r-0 lg:invisible'
+          }`}
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 bg-[#055e3c] px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/12">
-            <DwarpalEmblem className="h-5 w-5" />
-          </div>
-          <span className="text-[15px] font-bold tracking-wider text-white">
-            DWARPAL
-          </span>
-        </div>
-
-        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+        <nav className="w-64 flex-1 space-y-6 overflow-y-auto px-3 py-4">
           {sections.map(({ name, label }) => {
             const sectionItems = visibleItems.filter((item) => item.section === name)
             if (sectionItems.length === 0) return null

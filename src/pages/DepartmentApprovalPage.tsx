@@ -36,7 +36,17 @@ function getTaskItems(task: PendingTaskItem): {
   }
 }
 
-export default function DepartmentApprovalPage() {
+interface DepartmentApprovalPageProps {
+  embedded?: boolean
+  onApproved?: (message: string) => void
+  onCountChange?: (count: number) => void
+}
+
+export default function DepartmentApprovalPage({
+  embedded = false,
+  onApproved,
+  onCountChange,
+}: DepartmentApprovalPageProps) {
   const navigate = useNavigate()
   const [tasks, setTasks] = useState<PendingTaskItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -56,6 +66,7 @@ export default function DepartmentApprovalPage() {
     try {
       const list = await getAdminPendingTasks()
       setTasks(list)
+      onCountChange?.(list.length)
     } catch (err) {
       setError(getApiError(err, 'Failed to load pending tasks.'))
     } finally {
@@ -68,7 +79,10 @@ export default function DepartmentApprovalPage() {
 
     getAdminPendingTasks()
       .then((list) => {
-        if (!ignore) setTasks(list)
+        if (!ignore) {
+          setTasks(list)
+          onCountChange?.(list.length)
+        }
       })
       .catch((err) => {
         if (!ignore) setError(getApiError(err, 'Failed to load pending tasks.'))
@@ -80,7 +94,7 @@ export default function DepartmentApprovalPage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [onCountChange])
 
   const submitDecision = async (
     id: string,
@@ -107,8 +121,19 @@ export default function DepartmentApprovalPage() {
       })
 
       if (action === 'approve') {
+        const msg = `Submission #${id} approved successfully.`
+        if (embedded) {
+          setTasks((prev) => {
+            const next = prev.filter((task) => String(getTaskId(task) ?? '') !== id.trim())
+            onCountChange?.(next.length)
+            return next
+          })
+          setSuccessMessage(msg)
+          onApproved?.(msg)
+          return
+        }
         navigate('/departments', {
-          state: { message: `Submission #${id} approved successfully.` },
+          state: { message: msg },
         })
         return
       }
@@ -124,27 +149,41 @@ export default function DepartmentApprovalPage() {
   }
 
   return (
-    <div className="w-full p-6">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
-            Department Setup Approval
-          </h1>
-          <p className="mt-0.5 text-xs text-[#6b7280]">
-            Review pending submissions and approve or reject organization setups
-          </p>
+    <div className={embedded ? 'mt-5 w-full' : 'w-full p-6'}>
+      {embedded ? (
+        <div className="mb-4 flex justify-end">
+          <button
+            type="button"
+            onClick={loadPendingTasks}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d1d5db] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
         </div>
+      ) : (
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
+              Department Setup Approval
+            </h1>
+            <p className="mt-0.5 text-xs text-[#6b7280]">
+              Review pending submissions and approve or reject organization setups
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={loadPendingTasks}
-          disabled={isLoading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#d1d5db] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
-          Refresh
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={loadPendingTasks}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d1d5db] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
+      )}
 
       {successMessage && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-[#e9f7f0] px-4 py-2.5 text-xs font-medium text-[#04784c]">

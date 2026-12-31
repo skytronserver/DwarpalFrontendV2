@@ -21,7 +21,17 @@ function getSubmitterLabel(item: PendingHolidaySubmission): string {
     return sub.name || fullName || sub.phone_number || ''
 }
 
-export default function HolidayApprovalPage() {
+interface HolidayApprovalPageProps {
+    embedded?: boolean
+    onApproved?: (message: string) => void
+    onCountChange?: (count: number) => void
+}
+
+export default function HolidayApprovalPage({
+    embedded = false,
+    onApproved,
+    onCountChange,
+}: HolidayApprovalPageProps) {
     const [submissions, setSubmissions] = useState<PendingHolidaySubmission[]>([])
     const [shifts, setShifts] = useState<ShiftItem[]>([])
     const [isLoading, setIsLoading] = useState(true)
@@ -41,6 +51,7 @@ export default function HolidayApprovalPage() {
                 getShifts(true).catch(() => []),
             ])
             setSubmissions(list)
+            onCountChange?.(list.length)
             setShifts(shiftList)
         } catch (err) {
             setError(getApiError(err, 'Failed to load pending holiday submissions.'))
@@ -59,6 +70,7 @@ export default function HolidayApprovalPage() {
             .then(([list, shiftList]) => {
                 if (ignore) return
                 setSubmissions(list)
+                onCountChange?.(list.length)
                 setShifts(shiftList)
             })
             .catch((err) => {
@@ -75,7 +87,7 @@ export default function HolidayApprovalPage() {
         return () => {
             ignore = true
         }
-    }, [])
+    }, [onCountChange])
 
     const resolveShiftNames = (shiftIds: number[]) =>
         shiftIds.map(
@@ -103,15 +115,20 @@ export default function HolidayApprovalPage() {
                     ? { action: 'approve' }
                     : { action: 'reject', rejection_reason: reason.trim() }
             )
-            setSubmissions((prev) =>
-                prev.filter((item) => getSubmissionId(item) !== id)
-            )
+            setSubmissions((prev) => {
+                const next = prev.filter((item) => getSubmissionId(item) !== id)
+                onCountChange?.(next.length)
+                return next
+            })
             setRejectingId(null)
-            setSuccessMessage(
+            const msg =
                 action === 'approve'
                     ? `Holiday submission #${id} approved.`
                     : `Holiday submission #${id} rejected.`
-            )
+            setSuccessMessage(msg)
+            if (action === 'approve') {
+                onApproved?.(msg)
+            }
         } catch (err) {
             setError(getApiError(err, `Failed to ${action} holiday submission.`))
         } finally {
@@ -120,27 +137,41 @@ export default function HolidayApprovalPage() {
     }
 
     return (
-        <div className="w-full p-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
-                        Holiday Approval
-                    </h1>
-                    <p className="mt-1 text-xs text-[#6b7280]">
-                        Review pending holiday creation and update requests from HR
-                    </p>
+        <div className={embedded ? 'w-full space-y-5' : 'w-full p-6 space-y-6'}>
+            {embedded ? (
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={loadSubmissions}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
                 </div>
+            ) : (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
+                            Holiday Approval
+                        </h1>
+                        <p className="mt-1 text-xs text-[#6b7280]">
+                            Review pending holiday creation and update requests from HR
+                        </p>
+                    </div>
 
-                <button
-                    type="button"
-                    onClick={loadSubmissions}
-                    disabled={isLoading}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-                >
-                    <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                    Refresh
-                </button>
-            </div>
+                    <button
+                        type="button"
+                        onClick={loadSubmissions}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
+                </div>
+            )}
 
             {error && (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">

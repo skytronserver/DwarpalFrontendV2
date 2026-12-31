@@ -16,17 +16,17 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#f3f5f8]">
-      <Sidebar
-        desktopOpen={desktopOpen}
-        mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
-      />
+    <div className="flex h-screen flex-col overflow-hidden bg-[#f3f5f8]">
+      <Header onToggleSidebar={handleToggleSidebar} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Header onToggleSidebar={handleToggleSidebar} />
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <Sidebar
+          desktopOpen={desktopOpen}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
 
-        <main className="flex flex-1 flex-col overflow-y-auto">
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
           <div className="flex-1">
             <Outlet />
           </div>

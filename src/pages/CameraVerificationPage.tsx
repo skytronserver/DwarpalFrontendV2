@@ -4,71 +4,38 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { DwarpalEmblem } from '../components/DwarpalLogo'
 import { getApiError } from '../services/api'
 import {
-  getStoredCameraPairing,
-  normalizeCameraDirection,
-  saveCameraPairing,
-  type StoredCameraPairing,
-} from '../services/cameraPairingService'
-import {
+  pairScannerLink,
   verifyCamera,
   type CameraVerificationResponse,
+  type ScannerPairSession,
 } from '../services/cameraVerificationService'
-
-function readInitialStoredPairing(): {
-  pairing: StoredCameraPairing | null
-  error: string
-} {
-  try {
-    return { pairing: getStoredCameraPairing(), error: '' }
-  } catch (err) {
-    return {
-      pairing: null,
-      error:
-        err instanceof Error
-          ? err.message
-          : 'Saved camera pairing is invalid. Pair this camera again.',
-    }
-  }
-}
 
 export default function CameraVerificationPage() {
   const { cameraToken } = useParams<{
     cameraToken?: string
   }>()
   const [searchParams] = useSearchParams()
-  const directCameraToken =
-    cameraToken || searchParams.get('camera_token') || searchParams.get('token')
-  const deviceName = searchParams.get('device_name') || 'Camera'
-  const urlDirection = normalizeCameraDirection(searchParams.get('direction'))
-  const accessPointIdParam =
-    searchParams.get('access_point_id') || searchParams.get('accessPointId')
-  const parsedAccessPointId = accessPointIdParam
-    ? Number(accessPointIdParam)
-    : undefined
-  const accessPointId =
-    parsedAccessPointId && Number.isInteger(parsedAccessPointId) && parsedAccessPointId > 0
-      ? parsedAccessPointId
-      : undefined
-  const hasDirectUrlPairing = Boolean(directCameraToken && accessPointId)
-  const [initialStored] = useState(() =>
-    hasDirectUrlPairing
-      ? { pairing: null, error: '' }
-      : readInitialStoredPairing()
+  const uniqueId = (
+    cameraToken ||
+    searchParams.get('unique_id') ||
+    searchParams.get('camera_token') ||
+    searchParams.get('token') ||
+    ''
+  ).trim()
+
+  const [pairedSession, setPairedSession] = useState<ScannerPairSession | null>(
+    null
   )
-  const [pairedCamera] =
-    useState<StoredCameraPairing | null>(initialStored.pairing)
-  const [pairingStatusError] = useState(initialStored.error)
-  const cameraTokenFromUrl = hasDirectUrlPairing
-    ? directCameraToken
-    : pairedCamera?.camera_access_token
-  const pairedAccessPointId = hasDirectUrlPairing
-    ? accessPointId
-    : pairedCamera?.access_point_id
-  const cameraDirection = hasDirectUrlPairing
-    ? urlDirection
-    : (pairedCamera?.direction ?? urlDirection)
-  const cameraPaired = Boolean(cameraTokenFromUrl && pairedAccessPointId)
+  const [pairingError, setPairingError] = useState('')
   const supportsCamera = Boolean(navigator.mediaDevices?.getUserMedia)
+
+  const activeSession =
+    uniqueId && pairedSession?.uniqueId === uniqueId ? pairedSession : null
+  const isPairing = Boolean(uniqueId) && !pairingError && !activeSession
+  const cameraTokenInMemory = activeSession?.camera_access_token ?? ''
+  const pairedAccessPointId = activeSession?.access_point_id
+  const cameraDirection = activeSession?.direction ?? 'ENTRY'
+  const cameraPaired = Boolean(cameraTokenInMemory && pairedAccessPointId)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const captureStartedRef = useRef(false)
@@ -82,14 +49,29 @@ export default function CameraVerificationPage() {
   const [capturedImage, setCapturedImage] = useState('')
 
   useEffect(() => {
-    if (!hasDirectUrlPairing || !directCameraToken || !accessPointId) return
-    saveCameraPairing({
-      access_point_id: accessPointId,
-      camera_access_token: directCameraToken.trim(),
-      device_name: deviceName,
-      direction: urlDirection,
-    })
-  }, [accessPointId, deviceName, directCameraToken, hasDirectUrlPairing, urlDirection])
+    if (!uniqueId) return
+
+    let active = true
+
+    pairScannerLink(uniqueId)
+      .then((session) => {
+        if (!active) return
+        setPairedSession(session)
+        setPairingError('')
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+        setPairedSession(null)
+        setPairingError(
+          getApiError(err, '') ||
+            (err instanceof Error ? err.message : 'Camera pairing failed.')
+        )
+      })
+
+    return () => {
+      active = false
+    }
+  }, [uniqueId])
 
   useEffect(() => {
     if (!cameraPaired) return
@@ -149,6 +131,7 @@ export default function CameraVerificationPage() {
     if (
       !video ||
       !pairedAccessPointId ||
+      !cameraTokenInMemory ||
       captureStartedRef.current ||
       !video.videoWidth ||
       !video.videoHeight
@@ -175,12 +158,15 @@ export default function CameraVerificationPage() {
       const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9)
       setCapturedImage(imageDataUrl)
 
-      const result = await verifyCamera({
-        access_point_id: pairedAccessPointId,
-        request_id: crypto.randomUUID(),
-        image_base64: imageDataUrl.slice(imageDataUrl.indexOf(',') + 1),
-        direction: cameraDirection,
-      }, cameraTokenFromUrl || '')
+      const result = await verifyCamera(
+        {
+          access_point_id: pairedAccessPointId,
+          request_id: crypto.randomUUID(),
+          image_base64: imageDataUrl.slice(imageDataUrl.indexOf(',') + 1),
+          direction: cameraDirection,
+        },
+        cameraTokenInMemory
+      )
 
       setVerification(result)
       stopCameraStream()
@@ -204,21 +190,27 @@ export default function CameraVerificationPage() {
       </header>
 
       <section className="relative z-10 mt-12 flex w-full max-w-md flex-1 flex-col items-center">
-        {pairingStatusError ? (
+        {!uniqueId ? (
+          <div className="mt-20 rounded-2xl border border-white/10 bg-[#023622]/75 px-6 py-7 text-center shadow-lg backdrop-blur-sm">
+            <h1 className="text-xl font-bold">Camera not set up</h1>
+            <p className="mt-4 text-sm text-white/75">
+              Open a valid camera verification scanner URL.
+            </p>
+          </div>
+        ) : pairingError ? (
           <div className="mt-20 rounded-2xl border border-white/10 bg-[#023622]/75 px-6 py-7 text-center shadow-lg backdrop-blur-sm">
             <h1 className="text-xl font-bold">Camera pairing failed</h1>
             <p role="alert" className="mt-4 text-sm text-red-200">
-              {pairingStatusError}
+              {pairingError}
             </p>
           </div>
+        ) : isPairing ? (
+          <p className="mt-20 text-center">Pairing camera...</p>
         ) : !cameraPaired ? (
           <div className="mt-20 rounded-2xl border border-white/10 bg-[#023622]/75 px-6 py-7 text-center shadow-lg backdrop-blur-sm">
             <h1 className="text-xl font-bold">Camera not set up</h1>
             <p className="mt-4 text-sm text-white/75">
-              Open the camera setup link with its token and access point ID.
-            </p>
-            <p role="alert" className="mt-3 text-xs text-white/75">
-              Example: /camera-verification/TOKEN?access_point_id=15
+              Unable to pair this scanner link.
             </p>
           </div>
         ) : cameraError ? (
@@ -283,7 +275,7 @@ export default function CameraVerificationPage() {
               {isVerifying && (
                 <div className="absolute inset-0 flex items-end justify-center rounded-2xl bg-black/35 px-5 pb-8 text-center">
                   <p className="text-lg font-semibold">
-                    Great! Please wait as we check your details.
+                    Please wait...
                   </p>
                 </div>
               )}

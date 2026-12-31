@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ProfileImageInput } from './ProfileImageInput'
 import {
     employeeCreateSchema,
     employeeInitials,
@@ -396,11 +397,11 @@ export function EmployeeForm({
                     <label htmlFor="profile_image" className="mb-1 block text-xs font-medium text-[#374151]">
                         {isEdit ? 'Profile Image (Optional)' : 'Profile Image'}
                     </label>
-                    <input
+                    <ProfileImageInput
                         id="profile_image"
-                        type="file"
-                        onChange={(e) => handleChange('profile_image', e.target.files?.[0] ?? null)}
-                        className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-xs text-[#111827] file:mr-3 file:rounded-md file:border-0 file:bg-[#e9f7f0] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#058c59]"
+                        value={values.profile_image instanceof File ? values.profile_image : null}
+                        onChange={(file) => handleChange('profile_image', file)}
+                        hasError={Boolean(fieldErrors.profile_image)}
                     />
                     {fieldErrors.profile_image && (
                         <p className="mt-1 text-[11px] font-medium text-red-600">{fieldErrors.profile_image}</p>

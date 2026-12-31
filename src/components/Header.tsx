@@ -6,6 +6,7 @@ import {
   USER_ROLE_KEY,
   getStoredRole,
 } from '../services/api'
+import { DwarpalNavBrand } from './DwarpalLogo'
 
 interface HeaderProps {
   onToggleSidebar: () => void
@@ -35,17 +36,20 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
   }
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b border-[#e5e7eb] bg-white px-5">
-      <button
-        type="button"
-        onClick={onToggleSidebar}
-        aria-label="Toggle sidebar"
-        className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e9f7f0] text-[#058c59] transition-colors hover:bg-[#d7f0e3] cursor-pointer"
-      >
-        <Menu size={18} />
-      </button>
+    <header className="relative z-50 flex h-16 shrink-0 items-center bg-white">
+      <DwarpalNavBrand />
 
-      <div className="relative" ref={menuRef}>
+      <div className="flex h-full min-w-0 flex-1 items-center justify-between border-b border-[#e5e7eb] px-3 sm:px-5">
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label="Toggle sidebar"
+          className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e9f7f0] text-[#058c59] transition-colors hover:bg-[#d7f0e3] cursor-pointer"
+        >
+          <Menu size={18} />
+        </button>
+
+        <div className="relative" ref={menuRef}>
         <button
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
@@ -100,6 +104,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
             </div>
           </div>
         )}
+        </div>
       </div>
     </header>
   )

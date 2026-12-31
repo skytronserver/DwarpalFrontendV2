@@ -13,11 +13,14 @@ import {
 import {
     getEmployeeById,
     getEmployees,
+    getPendingEmployees,
     softDeleteEmployee,
     type EmployeeRecord,
 } from '../services/employeeService'
+import EmployeeApprovalPage from './EmployeeApprovalPage'
 
 type ModalMode = 'view' | 'edit' | null
+type TabKey = 'directory' | 'approvals'
 
 function getRelationName(
     value: number | string | { id: number; name: string } | null | undefined,
@@ -48,13 +51,22 @@ function getEmployeeDisplay(emp: EmployeeRecord) {
     return { code, fullName, initials: initials || 'EM' }
 }
 
-export default function EmployeesPage() {
+export default function EmployeesPage({
+    initialTab = 'directory',
+}: {
+    initialTab?: TabKey
+}) {
     const navigate = useNavigate()
     const location = useLocation()
     const isHr = getStoredRole() === 'hr'
     const isAdmin = getStoredRole() === 'admin'
     const routeMessage =
         (location.state as { message?: string } | null)?.message ?? ''
+
+    const [activeTab, setActiveTab] = useState<TabKey>(() =>
+        initialTab === 'approvals' && isAdmin ? 'approvals' : 'directory'
+    )
+    const [pendingCount, setPendingCount] = useState(0)
 
     const [employees, setEmployees] = useState<EmployeeRecord[]>([])
     const [departments, setDepartments] = useState<DepartmentItem[]>([])
@@ -102,13 +114,20 @@ export default function EmployeesPage() {
     useEffect(() => {
         let ignore = false
 
-        Promise.all([getEmployees(), getDepartmentsStructure()])
-            .then(([empList, structure]) => {
+        Promise.all([
+            getEmployees(),
+            getDepartmentsStructure(),
+            isAdmin ? getPendingEmployees().catch(() => []) : Promise.resolve([]),
+        ])
+            .then(([empList, structure, pendingList]) => {
                 if (ignore) return
                 setEmployees(empList)
                 setDepartments(structure.departments ?? [])
                 setSections(structure.sections ?? [])
                 setDesignations(structure.designations ?? [])
+                if (isAdmin) {
+                    setPendingCount(pendingList.length)
+                }
             })
             .catch((err) => {
                 if (!ignore) setError(getApiError(err, 'Failed to load employees.'))
@@ -120,7 +139,7 @@ export default function EmployeesPage() {
         return () => {
             ignore = true
         }
-    }, [])
+    }, [isAdmin])
 
     const openEmployeeModal = async (emp: EmployeeRecord, mode: 'view' | 'edit') => {
         setError('')
@@ -176,7 +195,44 @@ export default function EmployeesPage() {
                         Create Employee
                     </button>
                 )}
+
+                {isAdmin && (
+                    <div className="inline-flex rounded-lg border border-[#e5e7eb] bg-white p-1">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('directory')}
+                            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'directory'
+                                ? 'bg-[#e9f7f0] text-[#058c59]'
+                                : 'text-[#6b7280] hover:text-[#111827]'
+                                }`}
+                        >
+                            Employees ({employees.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('approvals')}
+                            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'approvals'
+                                ? 'bg-[#e9f7f0] text-[#058c59]'
+                                : 'text-[#6b7280] hover:text-[#111827]'
+                                }`}
+                        >
+                            Pending Approvals ({pendingCount})
+                        </button>
+                    </div>
+                )}
             </div>
+
+            {isAdmin && activeTab === 'approvals' ? (
+                <EmployeeApprovalPage
+                    embedded
+                    onCountChange={setPendingCount}
+                    onApproved={(msg) => {
+                        setMessage(msg)
+                        void reloadEmployees()
+                    }}
+                />
+            ) : (
+                <>
 
             {/* Total Employees Card */}
             <div className="mt-6 max-w-xs">
@@ -500,6 +556,8 @@ export default function EmployeesPage() {
                         </div>
                     </div>
                 </div>
+            )}
+                </>
             )}
         </div>
     )

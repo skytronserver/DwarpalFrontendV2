@@ -20,7 +20,17 @@ function getSubmitterLabel(item: PendingShiftSubmission): string {
     return sub.name || fullName || sub.phone_number || ''
 }
 
-export default function ShiftApprovalPage() {
+interface ShiftApprovalPageProps {
+    embedded?: boolean
+    onApproved?: (message: string) => void
+    onCountChange?: (count: number) => void
+}
+
+export default function ShiftApprovalPage({
+    embedded = false,
+    onApproved,
+    onCountChange,
+}: ShiftApprovalPageProps) {
     const [submissions, setSubmissions] = useState<PendingShiftSubmission[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState('')
@@ -36,6 +46,7 @@ export default function ShiftApprovalPage() {
         try {
             const list = await getPendingShiftSubmissions()
             setSubmissions(list)
+            onCountChange?.(list.length)
         } catch (err) {
             setError(getApiError(err, 'Failed to load pending shift submissions.'))
         } finally {
@@ -48,7 +59,10 @@ export default function ShiftApprovalPage() {
 
         getPendingShiftSubmissions()
             .then((list) => {
-                if (!ignore) setSubmissions(list)
+                if (!ignore) {
+                    setSubmissions(list)
+                    onCountChange?.(list.length)
+                }
             })
             .catch((err) => {
                 if (!ignore) {
@@ -62,7 +76,7 @@ export default function ShiftApprovalPage() {
         return () => {
             ignore = true
         }
-    }, [])
+    }, [onCountChange])
 
     const submitDecision = async (
         id: string,
@@ -90,13 +104,20 @@ export default function ShiftApprovalPage() {
                     ? { action: 'approve' }
                     : { action: 'reject', rejection_reason: reason.trim() }
             )
-            setSubmissions((prev) => prev.filter((item) => getSubmissionId(item) !== id.trim()))
+            setSubmissions((prev) => {
+                const next = prev.filter((item) => getSubmissionId(item) !== id.trim())
+                onCountChange?.(next.length)
+                return next
+            })
             setRejectingId(null)
-            setSuccessMessage(
+            const msg =
                 action === 'approve'
                     ? `Shift submission #${id} approved.`
                     : `Shift submission #${id} rejected.`
-            )
+            setSuccessMessage(msg)
+            if (action === 'approve') {
+                onApproved?.(msg)
+            }
         } catch (err) {
             setError(getApiError(err, `Failed to ${action} shift submission.`))
         } finally {
@@ -105,27 +126,41 @@ export default function ShiftApprovalPage() {
     }
 
     return (
-        <div className="w-full p-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
-                        Shift Approval
-                    </h1>
-                    <p className="mt-1 text-xs text-[#6b7280]">
-                        Review pending shift create, update, or delete requests from HR
-                    </p>
+        <div className={embedded ? 'w-full space-y-5' : 'w-full p-6 space-y-6'}>
+            {embedded ? (
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={loadSubmissions}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
                 </div>
+            ) : (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-[22px] font-bold tracking-tight text-[#111827]">
+                            Shift Approval
+                        </h1>
+                        <p className="mt-1 text-xs text-[#6b7280]">
+                            Review pending shift create, update, or delete requests from HR
+                        </p>
+                    </div>
 
-                <button
-                    type="button"
-                    onClick={loadSubmissions}
-                    disabled={isLoading}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
-                >
-                    <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                    Refresh
-                </button>
-            </div>
+                    <button
+                        type="button"
+                        onClick={loadSubmissions}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3.5 py-2 text-xs font-semibold text-[#111827] hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                        Refresh
+                    </button>
+                </div>
+            )}
 
             {error && (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">

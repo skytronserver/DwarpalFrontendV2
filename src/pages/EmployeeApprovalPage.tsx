@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, RefreshCw, UserCheck, X, XCircle } from 'lucide-react'
 import { EmployeeAvatar } from '../components/EmployeeAvatar'
+import { ProtectedFileLink } from '../components/ProtectedFileLink'
 import { getApiError } from '../services/api'
 import {
     getDepartmentsStructure,
@@ -519,14 +520,12 @@ export default function EmployeeApprovalPage({
                                             <p className="text-[11px] font-semibold text-[#6b7280]">
                                                 ID Verification Document
                                             </p>
-                                            <a
-                                                href={selectedEmployee.id_verification_file}
-                                                target="_blank"
-                                                rel="noreferrer"
+                                            <ProtectedFileLink
+                                                url={selectedEmployee.id_verification_file}
                                                 className="mt-0.5 inline-block text-[13px] font-semibold text-[#058c59] underline"
                                             >
                                                 View Document
-                                            </a>
+                                            </ProtectedFileLink>
                                         </div>
                                     )}
                                 </div>

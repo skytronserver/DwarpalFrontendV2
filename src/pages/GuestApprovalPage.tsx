@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react'
+import { EmployeeAvatar } from '../components/EmployeeAvatar'
+import { ProtectedFileLink } from '../components/ProtectedFileLink'
 import { getApiError } from '../services/api'
 import {
   getPendingGuestChanges,
@@ -179,13 +181,14 @@ export default function GuestApprovalPage({
             const rejectKey = `invitation-${id}`
             const departmentLabel = formatPendingDepartments(item)
             return <div key={id} className="rounded-xl border bg-white p-5">
-              <div className="flex flex-wrap justify-between gap-3"><div><h2 className="text-sm font-bold">{item.guest.full_name}</h2><p className="text-xs text-[#6b7280]">{item.guest.phone_number} · #{id}</p></div><div className="flex gap-2"><button onClick={() => setRejecting(rejecting === rejectKey ? '' : rejectKey)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"><XCircle size={14} />Reject</button><button disabled={busy === rejectKey} onClick={() => reviewInvitation(id, 'approve')} className="inline-flex items-center gap-1 rounded-lg bg-[#058c59] px-3 py-2 text-xs font-semibold text-white"><CheckCircle2 size={14} />Approve</button></div></div>
+              <div className="flex flex-wrap justify-between gap-3"><div className="flex items-center gap-3"><EmployeeAvatar src={item.guest.guest_image} name={item.guest.full_name} initials={item.guest.full_name.slice(0, 1).toUpperCase()} size="md" /><div><h2 className="text-sm font-bold">{item.guest.full_name}</h2><p className="text-xs text-[#6b7280]">{item.guest.phone_number} · #{id}</p></div></div><div className="flex gap-2"><button onClick={() => setRejecting(rejecting === rejectKey ? '' : rejectKey)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"><XCircle size={14} />Reject</button><button disabled={busy === rejectKey} onClick={() => reviewInvitation(id, 'approve')} className="inline-flex items-center gap-1 rounded-lg bg-[#058c59] px-3 py-2 text-xs font-semibold text-white"><CheckCircle2 size={14} />Approve</button></div></div>
               <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
                 <p><b>Visit:</b> {new Date(item.visit_start_at).toLocaleString()} – {new Date(item.visit_end_at).toLocaleString()}</p>
                 <p><b>Reason:</b> {item.reason}</p>
                 <p><b>Company:</b> {item.guest.company || '-'}</p>
                 <p><b>Designation:</b> {item.guest.designation || '-'}</p>
                 {departmentLabel && <p><b>Department(s):</b> {departmentLabel}</p>}
+                {item.guest.id_proof_file && <p><b>ID proof:</b> <ProtectedFileLink url={item.guest.id_proof_file} className="font-semibold text-[#058c59] underline">View Document</ProtectedFileLink></p>}
               </div>
               {rejecting === rejectKey && <div className="mt-3 flex gap-2"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Rejection reason" className="flex-1 rounded border px-3 py-2 text-xs" /><button onClick={() => reviewInvitation(id, 'reject')} className="rounded bg-red-600 px-3 text-xs font-semibold text-white">Confirm Reject</button></div>}
             </div>

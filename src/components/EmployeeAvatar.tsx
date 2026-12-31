@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ExternalLink, X } from 'lucide-react'
+import { openProtectedFile, useProtectedImage } from '../services/protectedFile'
 
 interface EmployeeAvatarProps {
   src?: string | null
@@ -17,19 +18,20 @@ const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
 
 /** Displays an employee avatar with fallback initials and optional click-to-zoom modal. */
 export function EmployeeAvatar({
-  src,
+  src: fileUrl,
   name,
   initials,
   size = 'sm',
   previewable = true,
 }: EmployeeAvatarProps) {
+  const src = useProtectedImage(fileUrl)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
 
   const sizeClass = SIZE_CLASSES[size]
   const canShowImage = Boolean(src) && failedSrc !== src
 
-  if (!canShowImage || !src) {
+  if (!canShowImage || !src || !fileUrl) {
     return (
       <div
         className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full bg-[#e9f7f0] font-bold text-[#058c59]`}
@@ -78,15 +80,14 @@ export function EmployeeAvatar({
                 {name} — Profile Photo
               </h3>
               <div className="flex items-center gap-2">
-                <a
-                  href={src}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#e5e7eb] px-2.5 py-1 text-xs font-medium text-[#058c59] hover:bg-[#e9f7f0]"
+                <button
+                  type="button"
+                  onClick={() => void openProtectedFile(fileUrl)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e5e7eb] px-2.5 py-1 text-xs font-medium text-[#058c59] hover:bg-[#e9f7f0]"
                 >
                   Open
                   <ExternalLink size={12} />
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsPreviewOpen(false)}

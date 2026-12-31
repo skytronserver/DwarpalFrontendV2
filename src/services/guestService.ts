@@ -54,6 +54,8 @@ export interface PendingGuestInvitation {
     full_name: string
     phone_number: string
     id_proof_number?: string
+    id_proof_file?: string | null
+    guest_image?: string | null
     address?: string
     company?: string
     designation?: string

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Building2, Search, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { organizationFormFields } from '../formjson/organizationForm'
+import { ProtectedFileLink } from '../components/ProtectedFileLink'
 import { getApiError } from '../services/api'
 import {
   getOrganizationById,
@@ -255,14 +256,12 @@ export default function Dashboard() {
                         {field.label}
                       </p>
                       {field.name === 'gst_file' && selected.gst_file ? (
-                        <a
-                          href={selected.gst_file}
-                          target="_blank"
-                          rel="noreferrer"
+                        <ProtectedFileLink
+                          url={selected.gst_file}
                           className="mt-1 inline-block text-sm font-semibold text-[#058c59] underline"
                         >
                           View Document
-                        </a>
+                        </ProtectedFileLink>
                       ) : (
                         <p className="mt-1 text-sm font-semibold text-[#111827]">
                           {String(

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Plus, Search, Users, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { EmployeeAvatar } from '../components/EmployeeAvatar'
+import { ProtectedFileLink } from '../components/ProtectedFileLink'
 import { EmployeeForm } from '../components/EmployeeForm'
 import { getApiError, getStoredRole } from '../services/api'
 import {
@@ -504,14 +505,12 @@ export default function EmployeesPage({
                                                     ID Verification Document
                                                 </p>
                                                 {selected.id_verification_file ? (
-                                                    <a
-                                                        href={selected.id_verification_file}
-                                                        target="_blank"
-                                                        rel="noreferrer"
+                                                    <ProtectedFileLink
+                                                        url={selected.id_verification_file}
                                                         className="mt-1 inline-block text-sm font-semibold text-[#058c59] underline"
                                                     >
                                                         View Document
-                                                    </a>
+                                                    </ProtectedFileLink>
                                                 ) : (
                                                     <p className="mt-1 text-sm font-semibold text-[#111827]">-</p>
                                                 )}
